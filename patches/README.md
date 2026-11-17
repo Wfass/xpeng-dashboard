@@ -1,5 +1,23 @@
 # 仪表歌词卡片
 
+## 待部署：v7-A（四行原生文字，占用导航文本通道）
+
+v7 在 v6 基础上把第 4 槽做成**四个独立文字框**：两个占位文字节点（None / None_1）被替换为"已绑定 String1 的文字节点"的克隆，改名后分别绑定 `DataLayer.Card.Navigation.Distance` 与 `DataLayer.Card.Navigation.RoadName`。仪表 ECluster 的导航消息（0x21701601）会把 `navi.segmentRemainDistDisplay` / `navi.nextRouteName` 写入这两条通道（反汇编确认 `refreshNavigationToast` 四参分别写 Distance/DistanceUnits/Moves/RoadName），CDU worker 同时发音乐消息与导航消息即可填满四行：
+
+| 行 | 通道 | 内容 |
+|---|---|---|
+| 1（小） | Navigation.Distance | 上上句 |
+| 2（小） | Navigation.RoadName | 上一句 |
+| 3（大） | Music.String1 | 当前句 |
+| 4（小） | Music.String2 | 下一句 |
+
+- `make_four_row_card_v7.py` / `card.text-lyrics.v7.kzb`：SHA-256 `ae07665ea6c7b3298617b9733e3350cee021bc1527c0258ffafd645ba11e7649`。
+- `text-lyrics-card-candidate-v7.json`：通道映射、克隆行几何与待验证项。
+- worker 已加 `sendNavText()`（同一共享内存队列，属性 0x21701601），原生文字模式下每个刷新周期同时发导航消息。
+- 待实车验证：导航文本通道是否可写；真实导航时行 1/2 会被导航文本覆盖；无导航时 Guidance 组应保持隐藏；四个克隆节点 Kanzi 是否能正常加载。
+
+# 仪表歌词卡片
+
 ## 待部署：v6（多行折叠 + 隐藏进度条）
 
 按用户 v5 实车反馈制作：进度条不好看→两条进度条节点高度 8→1 隐藏；长句截断“…”→关闭两个歌词文本块的 `ConstrainContentHeight`（u32 标志 1→0）并把行高放大（77→180、55→110），长句由 Kanzi 自动折行显示；要多行歌词→中控文字模式改为三行折叠：大字行=当前句（长句自动折行），小字行=上一句+下一句（换行分隔），控制页开关“上一句+下一句/仅下一句”。worker/APK 1.4 与 `IcmCardDeploy` v6 槽位均已构建，等待车机回线后走 P 挡门禁→激活→重启→读回校验。

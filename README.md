@@ -122,3 +122,11 @@ APK：`build/lyrics-control/歌词控制.apk`（Android 9/API 28 起，版本 1.
 用户要求继续后，已从原厂工具核实 2221 FTP 维护入口，并只读导出当前日期对应的仪表更新包。现已取得仪表 Linux 文件系统、Kanzi 界面程序与 card.kzb；封面240×240的限制已在真实音乐场景中定位，不再只依赖中控接口推测。
 
 细节与下一步见 research/ICM_FINDINGS.md；原件校验见 research/icm-original-manifest.json。未执行仪表写入、刷写或重启。真正整页布局仍未完成。
+
+## v7-A 四行原生文字卡（2026-11-17，待部署）
+
+逆向确认仪表数据层是"字符串键值对"结构（`ModelData::addValue(key,value)`），且音乐消息只写 `Card.Music.String1/2`，但**导航消息（0x21701601）还会写 `Card.Navigation.RoadName/Distance/DistanceUnits/Moves` 四条字符串通道**，且 CDU 侧可写。v7-A 因此不需要改仪表二进制：把卡片里两个占位文字节点（None/None_1）替换成"已绑定 String1 的文字节点"克隆，改绑 Navigation.Distance 与 Navigation.RoadName，worker 在原生文字模式下同时发音乐消息（当前句/下一句）与导航消息（上上句/上一句），形成四行独立文字框、字号各自可控。
+
+- 生成器 `patches/make_four_row_card_v7.py`，候选 `patches/card.text-lyrics.v7.kzb`（SHA-256 `ae07665e…`），报告 `patches/text-lyrics-card-candidate-v7.json`。
+- worker 新增 `sendNavText()`；`build/cluster-lyrics.jar` 已重编译。
+- 待实车验证：导航文本通道可写性、无导航时 Guidance 组隐藏、真实导航时行 1/2 被覆盖的行为、四克隆节点加载。

@@ -42,6 +42,21 @@ public class MusicLyrics {
       ClusterLyrics.call(shm,"queueMemoryBuffer",new Class[]{int.class,ParcelFileDescriptor.class,int.class},0x21701608,fd,packet.length);
     }
   }
+  /** Navigation text channel (0x21701601). The ICM nav handler cJSON-parses the
+   *  buffer from byte 0 (no length prefix, unlike the music bundle), so the raw
+   *  JSON bytes are queued as-is. Only the two free-text fields are set:
+   *  navi.segmentRemainDistDisplay -> DataLayer.Card.Navigation.Distance,
+   *  navi.nextRouteName -> DataLayer.Card.Navigation.RoadName. Guidance state
+   *  fields are omitted so guidance visibility is untouched. */
+  static void sendNavText(Object shm,String distanceLine,String roadLine)throws Exception{
+    JSONObject navi=new JSONObject().put("segmentRemainDistDisplay",distanceLine).put("nextRouteName",roadLine);
+    JSONObject data=new JSONObject().put("enable","1").put("navi",navi);
+    byte[] json=data.toString().getBytes(StandardCharsets.UTF_8);
+    Method m=ParcelFileDescriptor.class.getDeclaredMethod("fromData",byte[].class,String.class);m.setAccessible(true);
+    try(ParcelFileDescriptor fd=(ParcelFileDescriptor)m.invoke(null,json,"instrument-nav-lyrics")){
+      ClusterLyrics.call(shm,"queueMemoryBuffer",new Class[]{int.class,ParcelFileDescriptor.class,int.class},0x21701601,fd,json.length);
+    }
+  }
   static byte[] album(MediaMetadata md)throws Exception{
     Bitmap b=md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
     if(b==null)return new byte[0];ByteArrayOutputStream out=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.PNG,100,out);return out.toByteArray();
@@ -188,7 +203,15 @@ public class MusicLyrics {
         if(restore)image=album(md);
         else if(style.renderMode==0)image=new byte[0];
         else image=render(context,title,artist,lines,index,style.visibleRows);
-        send(shm,message,image);lastKey=key;sentAt=now;count++;
+        send(shm,message,image);
+        if(style.renderMode==0&&!restore){
+          // Feed the two extra card rows through the navigation text channel.
+          String prev1=lyricLine(lines,index-1),prev2=lyricLine(lines,index-2);
+          sendNavText(shm,prev2,prev1);
+        }else if(restore){
+          sendNavText(shm,"","");
+        }
+        lastKey=key;sentAt=now;count++;
         if(count==1||count%15==0||restore)System.out.println("MUSIC_SUBMITTED count="+count+" lineIndex="+index+" positionMs="+position+" restore="+restore+" renderMode="+style.renderMode+" imageBytes="+image.length);
       }
       if(restore)return;Thread.sleep(250);

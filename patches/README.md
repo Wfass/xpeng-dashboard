@@ -1,6 +1,34 @@
 # 仪表歌词卡片
 
-## 当前部署版：v3
+## 待部署：v6（多行折叠 + 隐藏进度条）
+
+按用户 v5 实车反馈制作：进度条不好看→两条进度条节点高度 8→1 隐藏；长句截断“…”→关闭两个歌词文本块的 `ConstrainContentHeight`（u32 标志 1→0）并把行高放大（77→180、55→110），长句由 Kanzi 自动折行显示；要多行歌词→中控文字模式改为三行折叠：大字行=当前句（长句自动折行），小字行=上一句+下一句（换行分隔），控制页开关“上一句+下一句/仅下一句”。worker/APK 1.4 与 `IcmCardDeploy` v6 槽位均已构建，等待车机回线后走 P 挡门禁→激活→重启→读回校验。
+
+- `make_text_lyrics_card_v6.py` / `card.text-lyrics.v6.kzb`：SHA-256 `0f25cb49bf99487512577f8713e5a51eb5b579d5b8ea63e78f4986a668bc0692`。
+- `text-lyrics-card-candidate-v6.json`：逐处差异与待验证项（Kanzi 换行渲染、无裁剪）。
+
+## 当前部署版：v5（居中版式）
+
+v5 在 v4 断言式编辑之上追加同长版式记录：进度条下移基线不变、变换 ty 435→270（移到歌词组上方）；第一行节点宽 462→620、文本块宽 360→540（字号 52 下约 10 个汉字不再截断）、变换 (130,470)→(50,310)；第二行同样加宽、变换 (130,537)→(50,400)——歌词组整体上移到卡片中部。
+
+- `make_text_lyrics_card_v5.py`：生成器（逐处断言 + 目录重建）。
+- `card.text-lyrics.v5.kzb`：SHA-256 `dc46bf3d2c24d86ccb632e790ee3dcac31923628f1af6408d87bc3c91a51947b`。
+- `text-lyrics-card-candidate-v5.json`：逐处差异与待目视确认项。
+- `backups/ICM-20261028-readonly/card.kzb.active-candidate-v5`：v5 活动文件实机读回（与候选一致）。
+
+## 历史：v4（原生文字，不再传图）
+
+第 4 槽“歌词”现替换为原厂 `Card_Music` prefab 的一份修改拷贝：两个 240×240 封面图节点尺寸收敛到 1.0（隐藏），两条已绑定 `DataLayer.Card.Music.String1/String2` 的原生文字行放大到字号 52 / 33。中控不再发送任何 PNG，歌词以歌词文本经原厂音乐消息的 song/artist 字段到达，由 Kanzi 用 Xpeng-Bold/Xpeng-Medium 样式与原生日夜状态管理器直接在仪表渲染；进度条与 `progress/total` 原生驱动不变。选择器显示“歌词”，复用媒体图标。
+
+- `make_text_lyrics_card_v4.py`：从原厂 KZB 离线生成的候选生成器（逐处断言、同长编辑、目录重建）。
+- `card.text-lyrics.v4.kzb`：候选，SHA-256 `1f3a8610503f363a43172fad9533cc2a889ad020c33ce7ae9831d2171d821322`。
+- `text-lyrics-card-candidate-v4.json`：候选结构、逐处差异与待目视确认项。
+- `backups/ICM-20261028-readonly/card.kzb.active-candidate-v4`：v4 活动文件的仪表实机读回（重启前后 SHA 与候选一致）。
+
+v4 已激活：写入 `/app/hmi/bin/card.kzb` 并重启仪表，重启前后读回 SHA-256 均为候选值，根分区恢复只读，ECluster 进程存在；中控文字模式 worker 已启动，日志 `renderMode=0 imageBytes=0`。回滚件 `card.kzb.active`（原厂活动实机读回）与 `IcmCardDeploy restore-original` 通道均在。两行文字的实机间距、纵向位置与长句换行仍待用户照片确认，必要时按 `text-lyrics-card-candidate-v4.json` 的 unvalidated 项做同长变换编辑再迭代。
+
+## 历史：v3（导航大画布图片版）
+
 
 第 4 槽“歌词”现复用原导航卡片的 `MapBG` 大画布（660×660），将画布纹理输入从 `NaviTexture` 改接到 `MusicTexture`。歌词画面自带歌名、歌手和前/当前/后句，因此不依赖原音乐卡片下方的原生文本行。选择器仍显示“歌词”。
 

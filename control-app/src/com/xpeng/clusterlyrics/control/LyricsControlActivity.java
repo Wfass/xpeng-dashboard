@@ -33,8 +33,8 @@ public class LyricsControlActivity extends Activity {
   private final Handler handler=new Handler(Looper.getMainLooper());
   private File settingsFile;
   private int dayColor=Color.rgb(32,37,43),nightColor=Color.WHITE,currentSize=56,minCurrentSize=12,sideSize=24,verticalGap=150,lineSpacing=4;
-  private int contentWidth=620,verticalOffset=0,titleSize=24,artistSize=18,backgroundAlpha=0,maxLines=3,visibleRows=3,themeMode=0,colorRole=0;
-  private boolean showTitle=true,showArtist=true,bold=true;
+  private int contentWidth=620,verticalOffset=0,titleSize=24,artistSize=18,backgroundAlpha=0,maxLines=3,visibleRows=3,themeMode=0,colorRole=0,renderMode=0;
+  private boolean showTitle=true,showArtist=true,bold=true,pairPrevious=false;
   private int previewColor=0;
   private TextView saveStatus;
   private Preview preview;
@@ -54,6 +54,9 @@ public class LyricsControlActivity extends Activity {
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,0.46f);body.addView(left,lp);
     ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
     LinearLayout controls=new LinearLayout(this);controls.setOrientation(LinearLayout.VERTICAL);controls.setPadding(dp(22),dp(8),dp(4),dp(8));
+    controls.addView(section("渲染方式"));
+    controls.addView(choices(new String[]{"仪表原生文字 · 不传图片","仪表图片歌词"},renderMode,new Pick(){public void choose(int i){renderMode=i;changed();}}));
+    controls.addView(section("原生文字下段"));controls.addView(choices(new String[]{"上一句+下一句","仅下一句"},pairPrevious?0:1,new Pick(){public void choose(int i){pairPrevious=i==0;changed();}}));
     controls.addView(section("日夜主题"));controls.addView(choices(new String[]{"自动跟随仪表","强制白天","强制夜间"},themeMode,new Pick(){public void choose(int i){themeMode=i;changed();}}));
     controls.addView(section("调整哪套颜色"));controls.addView(choices(new String[]{"白天颜色","夜间颜色"},colorRole,new Pick(){public void choose(int i){colorRole=i;refreshPalette();if(preview!=null)preview.invalidate();}}));
     controls.addView(section("歌词颜色"));paletteRow=(LinearLayout)palette();controls.addView(paletteRow);
@@ -157,7 +160,7 @@ public class LyricsControlActivity extends Activity {
   private void scheduleSave(){if(pendingSave!=null)handler.removeCallbacks(pendingSave);pendingSave=new Runnable(){public void run(){save();}};handler.postDelayed(pendingSave,450);}
   private void save(){
     try{
-      JSONObject json=new JSONObject().put("version",3).put("dayColor",dayColor&0x00ffffff).put("nightColor",nightColor&0x00ffffff).put("currentSize",currentSize).put("minCurrentSize",minCurrentSize).put("sideSize",sideSize).put("verticalGap",verticalGap).put("lineSpacing",lineSpacing).put("contentWidth",contentWidth).put("verticalOffset",verticalOffset).put("titleSize",titleSize).put("artistSize",artistSize).put("backgroundAlpha",backgroundAlpha).put("maxLines",maxLines).put("visibleRows",visibleRows).put("themeMode",themeMode).put("showTitle",showTitle).put("showArtist",showArtist).put("bold",bold);
+      JSONObject json=new JSONObject().put("version",4).put("renderMode",renderMode).put("pairPrevious",pairPrevious).put("dayColor",dayColor&0x00ffffff).put("nightColor",nightColor&0x00ffffff).put("currentSize",currentSize).put("minCurrentSize",minCurrentSize).put("sideSize",sideSize).put("verticalGap",verticalGap).put("lineSpacing",lineSpacing).put("contentWidth",contentWidth).put("verticalOffset",verticalOffset).put("titleSize",titleSize).put("artistSize",artistSize).put("backgroundAlpha",backgroundAlpha).put("maxLines",maxLines).put("visibleRows",visibleRows).put("themeMode",themeMode).put("showTitle",showTitle).put("showArtist",showArtist).put("bold",bold);
       File parent=settingsFile.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IllegalStateException("无法创建设置目录");
       try(FileOutputStream out=new FileOutputStream(settingsFile)){out.write(json.toString().getBytes(StandardCharsets.UTF_8));out.flush();out.getFD().sync();}
       settingsFile.setReadable(true,false);if(saveStatus!=null)saveStatus.setText("已保存 · 下次歌词刷新时生效");
@@ -169,7 +172,7 @@ public class LyricsControlActivity extends Activity {
       byte[] b=new byte[(int)Math.min(settingsFile.length(),8192)];int n=in.read(b);if(n<=0)return;JSONObject j=new JSONObject(new String(b,0,n,StandardCharsets.UTF_8));
       int legacy=j.optInt("color",Color.WHITE)|0xff000000;dayColor=j.optInt("dayColor",Color.rgb(32,37,43))|0xff000000;nightColor=j.optInt("nightColor",legacy)|0xff000000;
       currentSize=clamp(j.optInt("currentSize",currentSize),12,110);minCurrentSize=clamp(j.optInt("minCurrentSize",12),8,currentSize);sideSize=clamp(j.optInt("sideSize",sideSize),10,60);verticalGap=clamp(j.optInt("verticalGap",verticalGap),90,260);lineSpacing=clamp(j.optInt("lineSpacing",lineSpacing),0,30);
-      contentWidth=clamp(j.optInt("contentWidth",contentWidth),300,660);verticalOffset=clamp(j.optInt("verticalOffset",verticalOffset),-120,120);titleSize=clamp(j.optInt("titleSize",titleSize),10,42);artistSize=clamp(j.optInt("artistSize",artistSize),10,36);backgroundAlpha=clamp(j.optInt("backgroundAlpha",backgroundAlpha),0,230);maxLines=clamp(j.optInt("maxLines",maxLines),1,5);visibleRows=clamp(j.optInt("visibleRows",visibleRows),2,3);themeMode=clamp(j.optInt("themeMode",themeMode),0,2);showTitle=j.optBoolean("showTitle",showTitle);showArtist=j.optBoolean("showArtist",showArtist);bold=j.optBoolean("bold",bold);
+      contentWidth=clamp(j.optInt("contentWidth",contentWidth),300,660);verticalOffset=clamp(j.optInt("verticalOffset",verticalOffset),-120,120);titleSize=clamp(j.optInt("titleSize",titleSize),10,42);artistSize=clamp(j.optInt("artistSize",artistSize),10,36);backgroundAlpha=clamp(j.optInt("backgroundAlpha",backgroundAlpha),0,230);maxLines=clamp(j.optInt("maxLines",maxLines),1,5);visibleRows=clamp(j.optInt("visibleRows",visibleRows),2,3);renderMode=clamp(j.optInt("renderMode",renderMode),0,1);pairPrevious=j.optBoolean("pairPrevious",pairPrevious);themeMode=clamp(j.optInt("themeMode",themeMode),0,2);showTitle=j.optBoolean("showTitle",showTitle);showArtist=j.optBoolean("showArtist",showArtist);bold=j.optBoolean("bold",bold);
     }catch(Exception ignored){}
   }
   private int clamp(int v,int min,int max){return Math.max(min,Math.min(max,v));}

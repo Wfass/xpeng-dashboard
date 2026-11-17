@@ -1,0 +1,90 @@
+# KZB 载荷逆向笔记(kzb-re)
+
+对象图解码器(kzbtree/probe)的进度记录。所有结论均来自 ECluster(未剥离)反汇编 + card.kzb 实测,标注为 CONFIRMED 的都有代码或字节证据;标注 GUESS 的是待验证假设。
+
+## 反汇编入口(armdis.py 可直接 dump)
+
+| 地址 | 符号 | 作用 |
+|---|---|---|
+| 0x25cdf0 | KzbMemoryParser::loadMetaclass | 读 u32;0xFFFFFFFF=null;否则 KzbFile::getMetaclass(i) → +0x40 指针数组 |
+| 0x25ce44 | loadPropertyType | 读 u32;0xFFFFFFFF → 0;否则 getPropertyValue → +0x34/+0x38 u32 向量(**property id → 枚举 type**) |
+| 0x25ce90 | loadString | 读 u32;0xFFFFFFFF=空;否则 getgetString(i) → 字符串字典 |
+| 0x25f164 | parseSizedString | 读 u32 len;len=0 → 空串;否则指针+len,游标+=len(**无 null 终止**) |
+| 0x25d43c | loadProperties(Object&) | u32 N → N 个 loadPropertyValue;然后 u32 M → M 个动态属性(loadPropertyType+loadVariant) |
+| 0x25cfdc | loadPropertyValue | switch(type) 0..13:type 1/2/3/0xc/0xd 等 |
+| 0x25d574 | loadVariantValue | switch 0..13 |
+| 0x25ed84/ee04/ee7c/eefc | parseColorRGBA / Vector2 / Vector3 / Vector4 | 各 4×u8 / 2,3,4×f32 |
+| 0x25ef7c / f038 | parseMatrix3x3 / Matrix4x4 | 9 / 16 f32 |
+| 0x25f1b8 | parseSRT2D | **5×f32** = (sx,sy,rot,tx,ty) — v4-v6 变换编辑已实测一致 |
+| 0x25f240 | parseSRT3D | 10×f32 |
+| 0x3925c4 | PrefabTemplate::loadFromKZB | 委托 loadPrefabNode |
+| 0x391d80 | loadPrefabNode(匿名命名空间) | 递归节点加载,见下 |
+| 0x25cf08 | loadObject | [meta][name] + 按 metaclass 注册的 loader |
+
+## CONFIRMED
+
+1. **载荷流不要求 4 字节对齐**。v6 生成器实测:propid 269 在 0x47(奇数),270 在 0x6D;ARM 用 memcpy 读非对齐 u32。probe1.py 从 offset 0 按 u32 步进硬解所以全错位。
+2. **字符串字典 /$strings** = u32 count + 逐条 NUL 终止串(实测 892 条;0=atlasOffset, 0x220=Card_Music, 0x223=NoneAlbum…)。属性名与节点名共用该字典。
+3. **属性字典 /$property_dictionary** = u32 count(328) + 逐条 NUL 终止属性名,**没有类型字段**(逐名消耗 30.7 字节/条,验证过全名逐字节匹配 property-names.json)。
+4. **属性 id → PropertyType 枚举**存在 KzbFile 的 u32 向量(+0x34)中,由 /$property_types 经 loadCustomPropertyTypes(0x240c18)构建;该 blob(u32 count=220, 4613 字节)**含变长记录,格式未破**。220 < 328 说明内置类型走编译期注册,字典里只有自定义属性。
+5. **属性记录密集排布**:[u32 propId][按 type 的 value],下一条紧跟其后。两条已实测:
+   - `…[0x44: u32 0][0x47: u32 269][0x4B: u32 30][30字节串][0x6D: u32 270][0x71: u32 9][9字节串]…` — 类型=sized string(len u32+bytes,无 NUL)。
+   - prop 35 ClusterDataSourceFile 值:从 0x1c 起为 `kzb://card/Data Sources/Data source` **NUL 终止内联串(35 字节)**——不同字符串子类型编码不同(带长度 vs NUL 终止)。
+6. **对象头 = [u32 name][u32 0xDD][u32 metaclass]**:根节点 `0x0:0(空名), 0x4:0x220(Card_Music), 0x8:0xDD, 0xc:0x11`。0xDD(221)在所有 38 个 Prefab 头中固定出现 → 是格式常量/标签,不是字符串。
+7. **0xDD 也出现在节点体内**(0x1d5、0x37e、0x4ee、0x5fa、0x676、0x7e4、0x9e8、0xbbe、0xc6f、0xd35…),其后的 u32 常为节点名字典索引(NoneAlbum/inImage/Image/bar/light/Text/Singer/None/None_1/DataLayer)——即**子对象以同一 [0xDD][name][meta] 形式内联**;子对象前那个 u32(如 0x1d0=0、0x379=?)疑为对象结束/兄弟计数,未定。
+8. 子对象头里的 meta 大量为 0x11(17)。文件局部 metaclass 字典 17=Kanzi.DispatchMessageAction,与图像/文本节点不符 → **载荷 metaclass 索引是运行期注册序,不等于文件字典行序**。全局注册表顺序需从 metaclass 构造/init_array 反出,或放弃 metaclass 只用名字+属性推断。
+9. **loadPrefabNode 读序**(反汇编逐段):name string → metaclass →(资源字典绑定,若 metaclass≠0)→ loadProperties vector(动态属性)→ 某 u32 列表 → u32 子节点数 + 递归 loadPrefabNode → 布局模型(load)→ u32 额外对象数 + 循环 loadObject → 又一个 u32 循环 → 状态管理器名 string。**子节点数 u32 的位置与 0xDD 标记的相对关系还没钉死**。
+10. KZBF 文件级容器(目录、446 项、flags=0 全部未压缩)已由 inspect_kzb.py 验证,不动。
+
+## 进展 2(2026-11-17):/$property_types 记录布局初破
+
+0x240c18 反汇编 + 十六进制对照:记录内联变长名(所以固定步长假设失败)。观察:
+
+```
+0x004: [u32 id=0][u32 type][u32 defaultLen=0x20][default bytes...]   ← 前 4 条定长 24B,带 32B 默认值
+0x054: ...01 00 00 00 | cd cc cc 3d (=f32 0.1) | 04 00 00 00 | 'Text' | 06 | 0x0B ...
+```
+
+即存在 `[u32 len][bytes]` 内联名,疑似 `[u32 id][u8/u32 type][默认值]` 混合。反汇编常量 `add ip, r8, #0x14` 给出部分分支的记录尾长。下一步从 0x240cf8..0x241744 逐段跟循环头即可钉死;钉死后 propId→enum 全表就能建。
+
+PropertyType 枚举 0..13 的解码器(0x25cfdc switch 实测):
+
+| enum | 值编码 |
+|---|---|
+| 0 | f32(loadPropertyValue 0xc 分支走资源 url 解析,未定) |
+| 1/2 | u32,变体 0x25b2a8/0x25b744(bool?) |
+| 3 | u32 钳到 0/1 |
+| 4/5/6/7 | ColorRGBA / Vector2 / Vector3 / Vector4 |
+| 8/9 | Matrix3x3 / Matrix4x4 |
+| 0xb | sized string(u32 len+bytes,无 NUL) |
+| 0xc | inline string(资源 url 等) |
+| 0xd | SRT2D 5×f32(SRT3D 10×f32 走 loadVariantValue) |
+
+## 待办(接续清单)
+
+- [ ] 破 /$property_types 变长记录 → 得全量 propId→type → 才能做通用属性解码器。下一步:从 0x240cf8..0x241744 逐段跟循环头钉死记录头。
+- [ ] 钉死子节点列表框架:`[u32 childCount]` 相对 [0xDD][name][meta] 的前后位置(对照 Card_Navigation 6569 字节、多嵌套的载荷测嵌套一致性)。
+- [ ] metaclass 运行期注册表序(若第 8 条成立,可从 init_array + metaclass 名字表构造顺序反)。
+- [ ] 以上完成后把 kzbtree.py 写成 `kzbtree.py <kzb> <resource>` → 打印全树;再用 v4/v6 全部补丁偏移做交叉断言。
+- 现成可用工具:patches/make_text_lyrics_card_v6.py 的"偏移+propid+原值三重断言"策略在语法未破时是安全补丁的正道,继续沿用。
+
+## 已实测的属性类型速查(补丁用)
+
+| prop | 名称 | 编码 |
+|---|---|---|
+| 20 | Node2D.RenderTransformation | 5×f32 SRT2D |
+| 21 | Node.Height | f32 |
+| 80 | Node.Width | f32 |
+| 78 | TextBlockConcept.FontSize | f32 |
+| 274 | TextBlockConcept.ConstrainContentHeight | u32(0/1) |
+| 269/270 | DataLayer.Card.Music.String1/2 | u32 len + bytes(无 NUL) |
+| 68/73 | ListItem.Texture/Text | u32 len + bytes |
+| 35 | Clusterdatasource.ClusterDataSourceFile | NUL 终止内联串 |
+
+## 进展 3(2026-11-17):节点名树扫描 + v6 全量偏移交叉验证通过
+
+kzbtree_lite.py:按 [u32 name][u32 221][u32 meta] 头(允许任意字节对齐)扫描 prefab 载荷,得到 Card_Music 文档序节点表。个别"atlasOffset/atlasSize"条目是数据字节误匹配(它们的 221 恰为前一个对象属性区里的空串字段),不影响区间包含判断。
+
+验证:把 text-lyrics-card-candidate-v6.json 全部 23 处编辑偏移逐一落位到节点区间,结果与语义全对:cover-hidden→NoneAlbum/Album、inImage/InImage;row1 系(Name/String1_Static)字号/换行/高宽;row2 系(Singer/String1_Static);bar 系(bar、bg/light);两处默认串在根动态属性区。v6 静态验证升级到独立方法双确认。
+
+剩余未知:221 在头中是"空串字段"还是固定标签(两者字节等价,暂不影响使用);meta 运行期注册序;/$property_types 记录头;完整属性值解码。车机回线后 v6 直接按原流程上车,无需等语法全破。

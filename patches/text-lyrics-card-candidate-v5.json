@@ -1,0 +1,156 @@
+{
+  "status": "V5 CANDIDATE; STATICALLY VALIDATED, PENDING LIVE VISUAL CHECK",
+  "source": "/Users/wayne/个人/xpeng/ClusterLyrics/research/icm-root/app/hmi/bin/card.kzb",
+  "source_sha256": "a742743904465ba1932f4363ca034e385490132a758a7a29412616ed56920eac",
+  "output": "/Users/wayne/个人/xpeng/ClusterLyrics/patches/card.text-lyrics.v5.kzb",
+  "output_sha256": "dc46bf3d2c24d86ccb632e790ee3dcac31923628f1af6408d87bc3c91a51947b",
+  "strategy": "v4 native-text lyrics card plus same-length layout records: lyric group centered in the card (row1 transform (50,310), row2 (50,400), bar ty 270) and both lyric widths widened (node 462->620, text block 360->540) so lines up to about ten CJK characters at font size 52 no longer ellipsize.",
+  "prefab_edits": [
+    {
+      "offset": "0x22b",
+      "property": 21,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x23b",
+      "property": 80,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x3d4",
+      "property": 21,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x3dc",
+      "property": 80,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x8dd",
+      "property": 78,
+      "kind": "row1-fontsize",
+      "from": 40.0,
+      "to": 52.0
+    },
+    {
+      "offset": "0xabb",
+      "property": 78,
+      "kind": "row2-fontsize",
+      "from": 29.0,
+      "to": 33.0
+    },
+    {
+      "offset": "0x4f",
+      "property": 269,
+      "kind": "default-string",
+      "from": "知否知否应是绿肥红瘦",
+      "to": "歌词卡片等待音乐播放"
+    },
+    {
+      "offset": "0x75",
+      "property": 270,
+      "kind": "default-string",
+      "from": "陈奕迅",
+      "to": "无歌词"
+    },
+    {
+      "offset": "0x62e",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        435.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        270.0
+      ]
+    },
+    {
+      "offset": "0x840",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        470.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        50.0,
+        310.0
+      ]
+    },
+    {
+      "offset": "0xa1c",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        537.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        50.0,
+        400.0
+      ]
+    },
+    {
+      "offset": "0x82c",
+      "property": 80,
+      "kind": "row1-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0x8ad",
+      "property": 80,
+      "kind": "row1-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    },
+    {
+      "offset": "0xa08",
+      "property": 80,
+      "kind": "row2-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0xa93",
+      "property": 80,
+      "kind": "row2-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    }
+  ],
+  "unvalidated": [
+    "final visual balance of the centered group on the physical instrument",
+    "long lines beyond about ten characters still ellipsize",
+    "whether y is measured from the card top in Kanzi runtime (v4 photo showed larger y lower on screen)"
+  ]
+}

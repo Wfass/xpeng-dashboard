@@ -115,6 +115,7 @@ public class MusicLyrics {
     boolean showTitle=true,showArtist=true,bold=true;
     int withAlpha(int alpha,int color){return (color&0x00ffffff)|(alpha<<24);}
     static int clamp(int v,int min,int max){return Math.max(min,Math.min(max,v));}
+    int renderMode=0;boolean pairPrevious=false;
     static Style load(){
       Style s=new Style();File f=new File(STYLE_PATH);if(!f.isFile())return s;
       try(FileInputStream in=new FileInputStream(f)){
@@ -122,6 +123,7 @@ public class MusicLyrics {
         JSONObject j=new JSONObject(new String(bytes,0,n,StandardCharsets.UTF_8));
         int oldColor=j.optInt("color",s.nightColor)|0xff000000;
         s.dayColor=j.optInt("dayColor",s.dayColor)|0xff000000;s.nightColor=j.optInt("nightColor",oldColor)|0xff000000;
+        s.renderMode=clamp(j.optInt("renderMode",s.renderMode),0,1);s.pairPrevious=j.optBoolean("pairPrevious",s.pairPrevious);
         s.currentSize=clamp(j.optInt("currentSize",s.currentSize),12,110);
         s.minCurrentSize=clamp(j.optInt("minCurrentSize",12),8,s.currentSize);
         s.sideSize=clamp(j.optInt("sideSize",s.sideSize),10,60);
@@ -138,6 +140,15 @@ public class MusicLyrics {
       return s;
     }
   }
+  static String lyricLine(List<ClusterLyrics.Line> lines,int offset){
+    int i=offset;
+    while(i>=0&&i<lines.size()){
+      String text=lines.get(i).text.trim();
+      if(!text.isEmpty())return text;
+      i+=offset>=0?1:-1;
+    }
+    return "";
+  }
   static void work(MediaSessionManager manager,Object shm,Context context,boolean restore)throws Exception{
     String cached="",lastKey="";long sentAt=0,count=0;List<ClusterLyrics.Line> lines=new ArrayList<>();
     while(true){
@@ -152,16 +163,33 @@ public class MusicLyrics {
       if(playing&&ps.getLastPositionUpdateTime()>0)position+=(long)((SystemClock.elapsedRealtime()-ps.getLastPositionUpdateTime())*ps.getPlaybackSpeed());
       String line="";int index=-1;
       for(int i=0;i<lines.size();i++)if(lines.get(i).time<=position){index=i;line=lines.get(i).text;}else break;
-      String song=title;
-      String subtitle=artist;
-      String key=title+"|"+index+"|"+playing;
+      Style style=Style.load();
+      String song;String subtitle;
+      if(style.renderMode==0){
+        // Native text lyrics card. Row 1 (large) = current line; Kanzi wraps
+        // it onto extra lines when long. Row 2 (small) = previous and/or next
+        // line separated by a newline so the card reads like scrolling lyrics.
+        String current=line.trim().isEmpty()?(lines.isEmpty()?"暂无歌词":"♪"):line.trim();
+        String previous=lyricLine(lines,index-1),next=lyricLine(lines,index+1);
+        StringBuilder pair=new StringBuilder();
+        if(style.pairPrevious&&!previous.isEmpty()){pair.append(previous);if(!next.isEmpty())pair.append('\n');}
+        pair.append(next);
+        song=current;subtitle=pair.toString();
+      }else{
+        song=title;subtitle=artist;
+      }
+      String key=title+"|"+index+"|"+playing+"|"+style.renderMode+"|"+style.pairPrevious;
       long now=SystemClock.elapsedRealtime();
-      if(restore||!key.equals(lastKey)||now-sentAt>=1000){
+      long keepalive=style.renderMode==0?5000:1000;
+      if(restore||!key.equals(lastKey)||now-sentAt>=keepalive){
         JSONObject music=new JSONObject().put("artist",subtitle).put("song",song).put("progress",String.valueOf(position/1000)).put("total",String.valueOf(md.getLong(MediaMetadata.METADATA_KEY_DURATION)/1000)).put("startPosition",String.valueOf(md.getLong("startPosition"))).put("status",playing?"play":"pause");
         JSONObject message=new JSONObject().put("enable","1").put("msgtype","7").put("music",music).put("reporttime",new java.text.SimpleDateFormat("HH:mm",Locale.CHINA).format(new Date()));
-        byte[] image=restore?album(md):render(context,title,artist,lines,index,Style.load().visibleRows);
+        byte[] image;
+        if(restore)image=album(md);
+        else if(style.renderMode==0)image=new byte[0];
+        else image=render(context,title,artist,lines,index,style.visibleRows);
         send(shm,message,image);lastKey=key;sentAt=now;count++;
-        if(count==1||count%15==0||restore)System.out.println("MUSIC_SUBMITTED count="+count+" lineIndex="+index+" positionMs="+position+" restore="+restore+" imageBytes="+image.length);
+        if(count==1||count%15==0||restore)System.out.println("MUSIC_SUBMITTED count="+count+" lineIndex="+index+" positionMs="+position+" restore="+restore+" renderMode="+style.renderMode+" imageBytes="+image.length);
       }
       if(restore)return;Thread.sleep(250);
     }

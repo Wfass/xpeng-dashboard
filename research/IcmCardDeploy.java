@@ -21,10 +21,16 @@ public final class IcmCardDeploy {
     private static final String CANDIDATE = "/data/icm-card-candidate.kzb";
     private static final String CANDIDATE_V2 = "/data/icm-card-candidate-v2.kzb";
     private static final String CANDIDATE_V3 = "/data/icm-card-candidate-v3.kzb";
+    private static final String CANDIDATE_V4 = "/data/icm-card-candidate-v4.kzb";
+    private static final String CANDIDATE_V5 = "/data/icm-card-candidate-v5.kzb";
+    private static final String CANDIDATE_V6 = "/data/icm-card-candidate-v6.kzb";
     private static final String LOCAL_ORIGINAL = "/data/local/tmp/icm-card-original.kzb";
     private static final String LOCAL_CANDIDATE = "/data/local/tmp/icm-card-candidate.kzb";
     private static final String LOCAL_CANDIDATE_V2 = "/data/local/tmp/icm-card-candidate-v2.kzb";
     private static final String LOCAL_CANDIDATE_V3 = "/data/local/tmp/icm-card-candidate-v3.kzb";
+    private static final String LOCAL_CANDIDATE_V4 = "/data/local/tmp/icm-card-candidate-v4.kzb";
+    private static final String LOCAL_CANDIDATE_V5 = "/data/local/tmp/icm-card-candidate-v5.kzb";
+    private static final String LOCAL_CANDIDATE_V6 = "/data/local/tmp/icm-card-candidate-v6.kzb";
     private static final int BLOCK = 24576;
     private static final int WRITE_CHUNK = 7000;
     private static int session = (int) (System.currentTimeMillis() & 0xffff);
@@ -36,11 +42,17 @@ public final class IcmCardDeploy {
             case "stage-candidate": stage(LOCAL_CANDIDATE, CANDIDATE); return;
             case "stage-candidate-v2": stage(LOCAL_CANDIDATE_V2, CANDIDATE_V2); return;
             case "stage-candidate-v3": stage(LOCAL_CANDIDATE_V3, CANDIDATE_V3); return;
+            case "stage-candidate-v4": stage(LOCAL_CANDIDATE_V4, CANDIDATE_V4); return;
+            case "stage-candidate-v5": stage(LOCAL_CANDIDATE_V5, CANDIDATE_V5); return;
+            case "stage-candidate-v6": stage(LOCAL_CANDIDATE_V6, CANDIDATE_V6); return;
             case "dump-active": dump(ACTIVE); return;
             case "dump-original": dump(ORIGINAL); return;
             case "dump-candidate": dump(CANDIDATE); return;
             case "dump-candidate-v2": dump(CANDIDATE_V2); return;
             case "dump-candidate-v3": dump(CANDIDATE_V3); return;
+            case "dump-candidate-v4": dump(CANDIDATE_V4); return;
+            case "dump-candidate-v5": dump(CANDIDATE_V5); return;
+            case "dump-candidate-v6": dump(CANDIDATE_V6); return;
             case "status": System.out.print(rpc("grep ' / ' /proc/mounts; ps -ef | grep '[E]Cluster'")); return;
             case "diagnose": System.out.print(rpc("fuser -vm / 2>&1; ls -l /app/hmi/bin/card.kzb*; grep -i -E 'remount|ext4' /data/Log/log0/kernel.txt | tail -20")); return;
             case "logs": System.out.print(rpc("grep -i -E 'KZB|Kanzi|card|exception|error|failed|crash' /data/Log/log0/main.txt | tail -60")); return;
@@ -52,6 +64,9 @@ public final class IcmCardDeploy {
             case "activate-candidate": System.out.print(rpc("cp " + CANDIDATE + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE")); return;
             case "activate-candidate-v2": System.out.print(rpc("cp " + CANDIDATE_V2 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V2")); return;
             case "activate-candidate-v3": System.out.print(rpc("cp " + CANDIDATE_V3 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V3")); return;
+            case "activate-candidate-v4": System.out.print(rpc("cp " + CANDIDATE_V4 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V4")); return;
+            case "activate-candidate-v5": System.out.print(rpc("cp " + CANDIDATE_V5 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V5")); return;
+            case "activate-candidate-v6": System.out.print(rpc("cp " + CANDIDATE_V6 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V6")); return;
             case "restore-original": System.out.print(rpc("cp " + ORIGINAL + " " + ACTIVE + ".restore && chown 0:0 " + ACTIVE + ".restore && chmod 644 " + ACTIVE + ".restore && sync && mv -f " + ACTIVE + ".restore " + ACTIVE + " && sync && echo ACTIVE_ORIGINAL")); return;
             default: throw new IllegalArgumentException("operation is not allowlisted");
         }

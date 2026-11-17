@@ -88,3 +88,37 @@ kzbtree_lite.py:按 [u32 name][u32 221][u32 meta] 头(允许任意字节对齐)�
 验证:把 text-lyrics-card-candidate-v6.json 全部 23 处编辑偏移逐一落位到节点区间,结果与语义全对:cover-hidden→NoneAlbum/Album、inImage/InImage;row1 系(Name/String1_Static)字号/换行/高宽;row2 系(Singer/String1_Static);bar 系(bar、bg/light);两处默认串在根动态属性区。v6 静态验证升级到独立方法双确认。
 
 剩余未知:221 在头中是"空串字段"还是固定标签(两者字节等价,暂不影响使用);meta 运行期注册序;/$property_types 记录头;完整属性值解码。车机回线后 v6 直接按原流程上车,无需等语法全破。
+
+## 进展 4(2026-11-17):数据通道架构成型 —— 四行歌词不一定要改二进制
+
+### 决定性发现:DataLayer 的 schema 是 XML 文件,不是编译进二进制的
+
+- `ClusterDataSource::loadXmlFile()`(0x56f8a8)运行时读 **`/app/hmi/bin/xml/card.xml`**,按 XML 建出可写属性表。
+- card.xml 里 `<Music><String1 type="string">/<String2>` 等就是通道声明;`updateClusterData` 按名字查表,查不到的键丢弃。
+- 另有 adas/charging/common/normalInfo/ota/overlay/warning/telltale 各自的 xml。
+
+### 写侧是 C++ 固定调用,但通道比想象的多
+
+- 全二进制共 60 个 `ModelData::addValue(key,value)` 调用点,已全部提取 key↔函数表(见下)。
+- 消息链路:`_HandleOnMusicEvent` → cJSON 解析 → `GetMusicData` → `_SendMusicData` → `KanziCard::refreshMusicString1/2` → addValue → `updateKanzi` → ClusterDataMgr → ClusterDataSource → Kanzi 绑定。
+- 每条消息可写多条字符串通道:
+  - 音乐消息(0x21701608):`Card.Music.String1`、`Card.Music.String2`
+  - 导航消息(0x21701601):**`Card.Navigation.RoadName`、`.Distance`、`.DistanceUnits`、`.Moves`**(refreshNavigationToast 四参)
+  - 蓝牙电话(0x21701602):`Overlay.CallerID`、`Overlay.CallTime`
+  - 时间同步:`NormalInfo.Time`;传感器故障:`Card.SensorFault.Text.Value`
+  - Trip/Tire/Charging 大部分由 DBus 车况信号驱动,CDU 不可控。
+
+### 结论:四行歌词有两条实现路径
+
+- **v7-A(零二进制补丁,推荐)**:卡片 4 个文字框,前 2 个绑 `Music.String1/2`,后 2 个绑 `Navigation.Moves/RoadName`;worker 同时发音乐 JSON + 导航 JSON(两者 CDU 均可写)。风险:导航进行中真导航文本会抢占后两行,且地图卡可能显示歌词(仅在 GuidanceVisible 时可缓解)。待实车验证 0x21701601 是否可写。
+- **v7-B(改二进制)**:card.xml 加 String3/4 + ECluster 补丁 addValue 调用。仅当 v7-A 的导航通道不可写时再上。
+
+### KZB 绑定的字节结构(实测)
+
+物体头 = `[u32 name(字符串字典索引)][u32 0xDD(空 tag 字符串索引)][u32 metaclass]` → 0xDD 不是魔数,是**空字符串的字典索引**。
+绑定以附加对象形式挂在文字节点后:`[…][0xDD][01][4f=Text][空串][01][02][01][0x150=336][0x10D=269(String1)]…`,静态对照块把 336 换成 0x14E=334 并跟随 `[79][空串]`。四行版若要新增绑定,可克隆"已绑定 String1 的整个节点块"并把 269 改成目标属性 id(180/181),配合 v6 生成器的目录重建(支持长度变化)。
+
+### 消息 JSON 字段(cJSON 解析实测)
+
+- music:`enable/msgtype/music{song,artist,progress,total,startPosition,status}`
+- navi:`navi{curRouteName,nextRouteName,segmentRemainDistDisplay,segmentRemainDistUnitDisplay,routeRemainDist…,nextManeuverID/…},maneuver{},lane{},camera{},locInfo{},msgType`

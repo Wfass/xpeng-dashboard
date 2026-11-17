@@ -1,0 +1,95 @@
+{
+  "status": "V4 CANDIDATE; STATICALLY VALIDATED, PENDING LIVE VISUAL CHECK",
+  "source": "/Users/wayne/个人/xpeng/ClusterLyrics/research/icm-root/app/hmi/bin/card.kzb",
+  "source_sha256": "a742743904465ba1932f4363ca034e385490132a758a7a29412616ed56920eac",
+  "output": "/Users/wayne/个人/xpeng/ClusterLyrics/patches/card.text-lyrics.v4.kzb",
+  "output_sha256": "1f3a8610503f363a43172fad9533cc2a889ad020c33ce7ae9831d2171d821322",
+  "strategy": "Slot 4 (Trip) receives a copy of the original Card_Music prefab with both 240x240 covers collapsed to 1.0 and the two DataLayer-bound lyric rows (String1/String2) enlarged to font sizes 52 and 33. Kanzi renders the lyric text natively with Xpeng-Bold/Xpeng-Medium styles and native day/night state managers; the head unit sends no image.",
+  "changes": {
+    "trip_slot_prefab": "Card_Music copy: covers hidden, lyric rows enlarged",
+    "prefab_edits": [
+      {
+        "offset": "0x22b",
+        "property": 21,
+        "kind": "height",
+        "from": 240.0,
+        "to": 1.0
+      },
+      {
+        "offset": "0x23b",
+        "property": 80,
+        "kind": "width",
+        "from": 240.0,
+        "to": 1.0
+      },
+      {
+        "offset": "0x3d4",
+        "property": 21,
+        "kind": "height",
+        "from": 240.0,
+        "to": 1.0
+      },
+      {
+        "offset": "0x3dc",
+        "property": 80,
+        "kind": "width",
+        "from": 240.0,
+        "to": 1.0
+      },
+      {
+        "offset": "0x8dd",
+        "property": 78,
+        "kind": "row1-fontsize",
+        "from": 40.0,
+        "to": 52.0
+      },
+      {
+        "offset": "0xabb",
+        "property": 78,
+        "kind": "row2-fontsize",
+        "from": 29.0,
+        "to": 33.0
+      },
+      {
+        "offset": "0x4f",
+        "property": 269,
+        "kind": "default-string",
+        "from": "知否知否应是绿肥红瘦",
+        "to": "歌词卡片等待音乐播放"
+      },
+      {
+        "offset": "0x75",
+        "property": 270,
+        "kind": "default-string",
+        "from": "陈奕迅",
+        "to": "无歌词"
+      }
+    ],
+    "progress_bar": "native BarValue/progress rendering untouched (H=8, W=240)",
+    "bindings": {
+      "row1": "DataLayer.Card.Music.String1 = current lyric line",
+      "row2": "DataLayer.Card.Music.String2 = paired lyric line"
+    },
+    "selector_label": {
+      "from": "里程",
+      "to": "歌词"
+    },
+    "selector_icon": {
+      "from": "kzb://card/Textures/Icon/ic_applist_trip",
+      "to": "kzb://card/Textures/Icon/ic_applist_media"
+    },
+    "selector_prefabs": [
+      "/Prefabs/List_Icon_5_Left",
+      "/Prefabs/List_Icon_6_Left",
+      "/Prefabs/List_Icon_Right"
+    ],
+    "original_music_prefab": "unchanged (factory Music card keeps its layout)"
+  },
+  "static_validation": "KZBF header and 446-entry directory parse; all non-target resource payloads byte-identical; Trip slot contains the patched Music prefab with both covers collapsed, both lyric rows enlarged, both String1/String2 bindings and the native progress bar verified; the untouched original Music prefab still carries 240 covers; all selector resources contain the new label and media icon URL.",
+  "unvalidated": [
+    "Kanzi runtime rendering with covers collapsed (row spacing and vertical position)",
+    "row 1 at y=470 / row 2 at y=537 remain in the lower card half; a follow-up same-length transform edit can move them upward once a photo confirms the anchor semantics",
+    "whether the Text/None idle strings (随时随地 / 听我想听的声音) remain hidden while lyrics stream",
+    "long lyric line wrapping with the enlarged font size"
+  ]
+}

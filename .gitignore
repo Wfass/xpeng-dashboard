@@ -6,3 +6,5 @@ build/
 .idea/
 *.keystore
 *.jks
+__pycache__/
+.venv-re/

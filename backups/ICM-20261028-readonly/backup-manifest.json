@@ -91,6 +91,12 @@
       "bytes": 1255320,
       "sha256": "6bcbb9bd81512664f7a66742864a82df7097160492f235fd302706c1987c2a62",
       "source": "active card.kzb read back before and after instrument reboot through fixed ICM management RPC; v2 remains separately backed up"
+    },
+    {
+      "file": "card.kzb.active-candidate-v4",
+      "bytes": 1252900,
+      "sha256": "1f3a8610503f363a43172fad9533cc2a889ad020c33ce7ae9831d2171d821322",
+      "source": "2026-11-16 active card.kzb read back through fixed ICM management RPC after writing and rebooting the v4 native-text lyrics card; matches patches/card.text-lyrics.v4.kzb"
     }
   ]
 }

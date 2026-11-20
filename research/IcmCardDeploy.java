@@ -99,6 +99,8 @@ public final class IcmCardDeploy {
             case "log-signals": System.out.print(rpc("grep -n -i -E 'UNHEALTHY|SIGSEGV|SIGABRT|segfault|abort|assert|fatal|backtrace|core dump|watchdog' /data/Log/log0/main.txt | tail -120")); return;
             case "log-kmsg": System.out.print(rpc("tail -150 /data/Log/log0/kernel.txt 2>/dev/null")); return;
             case "log-window": System.out.print(rpc("tail -120 /data/Log/log0/main.txt")); return;
+            case "agent-probe": agentProbe(); return;
+            case "agent-probe2": System.out.print(rpc("for a in wget printf date awk free uptime; do busybox 2>/dev/null | tr ' ' '\\n' | grep -qx $a && printf '%s,' $a; done; echo; touch /data/.w && echo data-ok && rm -f /data/.w; touch /tmp/.w && echo tmp-ok && rm -f /tmp/.w")); return;
             case "devices": System.out.print(rpc("ls -l /dev/fb* /dev/graphics/* /dev/dri/* 2>&1; echo ---FDS; p=$(pidof ECluster); echo PID:$p; ls -l /proc/$p/fd 2>/dev/null | grep -E 'fb|dri|graphics|display|video|shm'; echo ---MAPS; grep -E 'fb|drm|mali|kgsl|display' /proc/$p/maps 2>/dev/null | head -20")); return;
             case "screencap": screencap("/dev/fb0"); return;
             case "writers": System.out.print(rpc("for p in /proc/[0-9]*; do for f in $p/fdinfo/*; do [ -r \"$f\" ] || continue; flags=$(awk '$1==\"flags:\" {print $2}' \"$f\"); case \"$flags\" in *1|*2|*3) fd=${f%/fdinfo/*}/fd/${f##*/}; target=$(readlink \"$fd\" 2>/dev/null); case \"$target\" in /app/*|/bin/*|/etc/*|/usr/*|/root/*|/lib/*) echo \"$p $fd $flags $target\";; esac;; esac; done; done")); return;
@@ -173,6 +175,17 @@ public final class IcmCardDeploy {
 
     private static long parseLongOrZero(String value) {
         try { return Long.parseLong(value); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** Read-only probe used while designing the meter agent: shell/busybox
+     *  capabilities and the route towards the head unit. */
+    private static void agentProbe() throws Exception {
+        System.out.print(rpc("echo -n 'NC='; busybox 2>/dev/null | tr ' ' '\\n' | grep -x nc || echo no-nc; "
+                + "echo -n 'IP='; which ip || which ifconfig; "
+                + "ip route 2>/dev/null | head -4; "
+                + "echo -n 'CDU='; ping -c1 -W1 172.20.1.45 >/dev/null 2>&1 && echo reachable || echo no-ping; "
+                + "echo -n 'ARCH='; uname -m; "
+                + "echo -n 'DATA='; touch /data/local/tmp/.agent-probe && echo writable && rm -f /data/local/tmp/.agent-probe"));
     }
 
     private static void stage(String local, String remote) throws Exception {

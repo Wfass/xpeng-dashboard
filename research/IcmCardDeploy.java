@@ -51,6 +51,11 @@ public final class IcmCardDeploy {
     private static final String LOCAL_CANDIDATE_V14 = "/data/local/tmp/icm-card-candidate-v14.kzb";
     private static final String LOCAL_CANDIDATE_V15 = "/data/local/tmp/icm-card-candidate-v15.kzb";
     private static final String LOCAL_CANDIDATE_V16 = "/data/local/tmp/icm-card-candidate-v16.kzb";
+    private static final String AGENT = "/data/icm-agent/icm-agent";
+    private static final String LOCAL_AGENT = "/data/local/tmp/icm-agent";
+    private static final String AGENT_DIR = "/data/icm-agent";
+    private static final String AGENT_HOST = "172.20.1.45";
+    private static final int AGENT_PORT = 48730;
     private static final int BLOCK = 24576;
     private static final int WRITE_CHUNK = 7000;
     private static int session = (int) (System.currentTimeMillis() & 0xffff);
@@ -93,6 +98,10 @@ public final class IcmCardDeploy {
             case "dump-candidate-v14": dump(CANDIDATE_V14); return;
             case "dump-candidate-v15": dump(CANDIDATE_V15); return;
             case "dump-candidate-v16": dump(CANDIDATE_V16); return;
+            case "stage-agent": stage(LOCAL_AGENT, AGENT); return;
+            case "agent-start": System.out.print(rpc("mkdir -p " + AGENT_DIR + " && chmod 755 " + AGENT + " && cd " + AGENT_DIR + " && (setsid ./icm-agent " + AGENT_HOST + " " + AGENT_PORT + " > agent.log 2>&1 < /dev/null & echo $! > agent.pid) ; sleep 2 ; cat agent.pid ; tail -2 agent.log 2>/dev/null")); return;
+            case "agent-stop": System.out.print(rpc("p=$(cat " + AGENT_DIR + "/agent.pid 2>/dev/null); [ -n \"$p\" ] && kill $p; sleep 1; ps -ef | grep '[i]cm-agent' || echo AGENT_STOPPED")); return;
+            case "agent-status": System.out.print(rpc("echo -n 'pid='; cat " + AGENT_DIR + "/agent.pid 2>/dev/null; ps -ef | grep '[i]cm-agent'; tail -3 " + AGENT_DIR + "/agent.log 2>/dev/null")); return;
             case "status": System.out.print(rpc("grep ' / ' /proc/mounts; ps -ef | grep '[E]Cluster'")); return;
             case "diagnose": System.out.print(rpc("fuser -vm / 2>&1; ls -l /app/hmi/bin/card.kzb*; grep -i -E 'remount|ext4' /data/Log/log0/kernel.txt | tail -20")); return;
             case "logs": System.out.print(rpc("grep -i -E 'KZB|Kanzi|card|exception|error|failed|crash' /data/Log/log0/main.txt | tail -60")); return;
@@ -192,18 +201,25 @@ public final class IcmCardDeploy {
         File file = new File(local);
         long size = file.length();
         if (!file.isFile() || size < 1024 || size > 8L * 1024 * 1024) throw new IOException("local input outside bounds");
-        String encoded = Base64Encoder.encode(readAll(file));
         String part = remote + ".b64.part";
         String ready = rpc("if [ -e " + remote + " ] || [ -e " + part + " ]; then echo EXISTS; else : > " + part + " && echo READY; fi");
         if (!ready.contains("READY")) throw new IOException("remote destination already exists");
-        for (int i = 0; i < encoded.length(); i += WRITE_CHUNK) {
-            String chunk = encoded.substring(i, Math.min(i + WRITE_CHUNK, encoded.length()));
-            String result = rpc("printf '%s' '" + chunk + "' >> " + part + " && echo CHUNK_OK");
-            if (!result.contains("CHUNK_OK")) throw new IOException("remote chunk write failed");
+        // Stream the file in small slices: encoding a whole multi-MB file into
+        // one String OOM-kills app_process on the meter (seen as "Killed").
+        MessageDigest live = MessageDigest.getInstance("SHA-256");
+        byte[] slice = new byte[4608];
+        try (FileInputStream in = new FileInputStream(file)) {
+            int n;
+            while ((n = in.read(slice)) > 0) {
+                live.update(slice, 0, n);
+                String chunk = Base64Encoder.encode(Arrays.copyOf(slice, n));
+                String result = rpc("printf '%s' '" + chunk + "' >> " + part + " && echo CHUNK_OK");
+                if (!result.contains("CHUNK_OK")) throw new IOException("remote chunk write failed");
+            }
         }
         String finish = rpc("base64 -d " + part + " > " + remote + ".part && test \"$(stat -c '%s' " + remote + ".part)\" = '" + size + "' && chmod 600 " + remote + ".part && mv " + remote + ".part " + remote + " && sync && rm -f " + part + " && echo STAGED_OK");
         if (!finish.contains("STAGED_OK")) throw new IOException("remote stage finalize failed");
-        System.out.println("STAGED " + size + " bytes sha256=" + hex(MessageDigest.getInstance("SHA-256").digest(readAll(file))) + " path=" + remote);
+        System.out.println("STAGED " + size + " bytes sha256=" + hex(live.digest()) + " path=" + remote);
     }
 
     private static void dump(String remote) throws Exception {

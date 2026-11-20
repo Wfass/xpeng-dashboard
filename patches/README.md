@@ -1,5 +1,17 @@
 # 仪表歌词卡片
 
+## 待部署：v14（克隆文字框隔离实验：验证 Kanzi 能否加载克隆节点）
+
+v7（克隆 + 改绑导航通道）实车导致 ECluster 重启循环，复盘发现候选包的**容器重建与节点块边界都正确**（两个 412 字节克隆块干净落位，slot 4149→4598 与预期一致），所以崩溃只剩两个可能：克隆节点本身，或同一版首次发送的**不完整导航 JSON**。v14 把变量拆开：只克隆、不改绑。
+
+- 版式 = v13（1 大字 + 5 小字）；把静态占位节点 `None` 换成 `String1_Static` 块的克隆：字体 26、高 80、宽 540、位置 (30,545)、`ConstrainContentHeight=0`，**绑定仍是已验证的 `Music.String1`(269)**，节点名沿用 `None`。
+- 与模板逐字节比较只有 11 处差异（高/宽/变换/字号/constrain/名字），其余 401 字节与原厂一致；父节点子节点数量不变（1:1 替换）。
+- 预期画面：v13 的六行歌词不变，**在最下方多出一行 26px 的"当前句"**（与大字行内容相同）。出现即证明克隆块可用，下一步只需改绑 `Navigation.Distance`(178)。
+- `make_text_lyrics_card_v14.py` / `card.text-lyrics.v14.kzb`：SHA-256 `a685cf9505aadd1b9e179e7a75457c3ea83958dab538fd43449d28763471cc37`（1253132 字节，已 stage 到仪表 `/data/icm-card-candidate-v14.kzb`）。
+- `text-lyrics-card-candidate-v14.json`：克隆字段与待验证项。
+- **实车结果（2026-11-20 13:16）**：激活后 ECluster 进入重启循环（PID 每 ~5 s 变化，`kanziMainThread` 卡死管理告警），13:17 已回滚 v13 并重启，PID 1158 稳定。→ 结论：**整块克隆已绑定文字节点会让 Kanzi 加载阶段卡死**（与 v7 同一原因，不是导航报文）。原生多文字框路线暂不可行，详见 `research/kzb-re/NOTES.md` 进展 5。
+
+
 ## 待部署：v7-A（四行原生文字，占用导航文本通道）
 
 v7 在 v6 基础上把第 4 槽做成**四个独立文字框**：两个占位文字节点（None / None_1）被替换为"已绑定 String1 的文字节点"的克隆，改名后分别绑定 `DataLayer.Card.Navigation.Distance` 与 `DataLayer.Card.Navigation.RoadName`。仪表 ECluster 的导航消息（0x21701601）会把 `navi.segmentRemainDistDisplay` / `navi.nextRouteName` 写入这两条通道（反汇编确认 `refreshNavigationToast` 四参分别写 Distance/DistanceUnits/Moves/RoadName），CDU worker 同时发音乐消息与导航消息即可填满四行：

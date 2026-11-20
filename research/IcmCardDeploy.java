@@ -24,6 +24,14 @@ public final class IcmCardDeploy {
     private static final String CANDIDATE_V4 = "/data/icm-card-candidate-v4.kzb";
     private static final String CANDIDATE_V5 = "/data/icm-card-candidate-v5.kzb";
     private static final String CANDIDATE_V6 = "/data/icm-card-candidate-v6.kzb";
+    private static final String CANDIDATE_V7 = "/data/icm-card-candidate-v7.kzb";
+    private static final String CANDIDATE_V8 = "/data/icm-card-candidate-v8.kzb";
+    private static final String CANDIDATE_V9 = "/data/icm-card-candidate-v9.kzb";
+    private static final String CANDIDATE_V10 = "/data/icm-card-candidate-v10.kzb";
+    private static final String CANDIDATE_V11 = "/data/icm-card-candidate-v11.kzb";
+    private static final String CANDIDATE_V12 = "/data/icm-card-candidate-v12.kzb";
+    private static final String CANDIDATE_V13 = "/data/icm-card-candidate-v13.kzb";
+    private static final String CANDIDATE_V14 = "/data/icm-card-candidate-v14.kzb";
     private static final String LOCAL_ORIGINAL = "/data/local/tmp/icm-card-original.kzb";
     private static final String LOCAL_CANDIDATE = "/data/local/tmp/icm-card-candidate.kzb";
     private static final String LOCAL_CANDIDATE_V2 = "/data/local/tmp/icm-card-candidate-v2.kzb";
@@ -31,6 +39,14 @@ public final class IcmCardDeploy {
     private static final String LOCAL_CANDIDATE_V4 = "/data/local/tmp/icm-card-candidate-v4.kzb";
     private static final String LOCAL_CANDIDATE_V5 = "/data/local/tmp/icm-card-candidate-v5.kzb";
     private static final String LOCAL_CANDIDATE_V6 = "/data/local/tmp/icm-card-candidate-v6.kzb";
+    private static final String LOCAL_CANDIDATE_V7 = "/data/local/tmp/icm-card-candidate-v7.kzb";
+    private static final String LOCAL_CANDIDATE_V8 = "/data/local/tmp/icm-card-candidate-v8.kzb";
+    private static final String LOCAL_CANDIDATE_V9 = "/data/local/tmp/icm-card-candidate-v9.kzb";
+    private static final String LOCAL_CANDIDATE_V10 = "/data/local/tmp/icm-card-candidate-v10.kzb";
+    private static final String LOCAL_CANDIDATE_V11 = "/data/local/tmp/icm-card-candidate-v11.kzb";
+    private static final String LOCAL_CANDIDATE_V12 = "/data/local/tmp/icm-card-candidate-v12.kzb";
+    private static final String LOCAL_CANDIDATE_V13 = "/data/local/tmp/icm-card-candidate-v13.kzb";
+    private static final String LOCAL_CANDIDATE_V14 = "/data/local/tmp/icm-card-candidate-v14.kzb";
     private static final int BLOCK = 24576;
     private static final int WRITE_CHUNK = 7000;
     private static int session = (int) (System.currentTimeMillis() & 0xffff);
@@ -45,6 +61,14 @@ public final class IcmCardDeploy {
             case "stage-candidate-v4": stage(LOCAL_CANDIDATE_V4, CANDIDATE_V4); return;
             case "stage-candidate-v5": stage(LOCAL_CANDIDATE_V5, CANDIDATE_V5); return;
             case "stage-candidate-v6": stage(LOCAL_CANDIDATE_V6, CANDIDATE_V6); return;
+            case "stage-candidate-v7": stage(LOCAL_CANDIDATE_V7, CANDIDATE_V7); return;
+            case "stage-candidate-v8": stage(LOCAL_CANDIDATE_V8, CANDIDATE_V8); return;
+            case "stage-candidate-v9": stage(LOCAL_CANDIDATE_V9, CANDIDATE_V9); return;
+            case "stage-candidate-v10": stage(LOCAL_CANDIDATE_V10, CANDIDATE_V10); return;
+            case "stage-candidate-v11": stage(LOCAL_CANDIDATE_V11, CANDIDATE_V11); return;
+            case "stage-candidate-v12": stage(LOCAL_CANDIDATE_V12, CANDIDATE_V12); return;
+            case "stage-candidate-v13": stage(LOCAL_CANDIDATE_V13, CANDIDATE_V13); return;
+            case "stage-candidate-v14": stage(LOCAL_CANDIDATE_V14, CANDIDATE_V14); return;
             case "dump-active": dump(ACTIVE); return;
             case "dump-original": dump(ORIGINAL); return;
             case "dump-candidate": dump(CANDIDATE); return;
@@ -53,9 +77,22 @@ public final class IcmCardDeploy {
             case "dump-candidate-v4": dump(CANDIDATE_V4); return;
             case "dump-candidate-v5": dump(CANDIDATE_V5); return;
             case "dump-candidate-v6": dump(CANDIDATE_V6); return;
+            case "dump-candidate-v7": dump(CANDIDATE_V7); return;
+            case "dump-candidate-v8": dump(CANDIDATE_V8); return;
+            case "dump-candidate-v9": dump(CANDIDATE_V9); return;
+            case "dump-candidate-v10": dump(CANDIDATE_V10); return;
+            case "dump-candidate-v11": dump(CANDIDATE_V11); return;
+            case "dump-candidate-v12": dump(CANDIDATE_V12); return;
+            case "dump-candidate-v13": dump(CANDIDATE_V13); return;
+            case "dump-candidate-v14": dump(CANDIDATE_V14); return;
             case "status": System.out.print(rpc("grep ' / ' /proc/mounts; ps -ef | grep '[E]Cluster'")); return;
             case "diagnose": System.out.print(rpc("fuser -vm / 2>&1; ls -l /app/hmi/bin/card.kzb*; grep -i -E 'remount|ext4' /data/Log/log0/kernel.txt | tail -20")); return;
             case "logs": System.out.print(rpc("grep -i -E 'KZB|Kanzi|card|exception|error|failed|crash' /data/Log/log0/main.txt | tail -60")); return;
+            case "log-signals": System.out.print(rpc("grep -n -i -E 'UNHEALTHY|SIGSEGV|SIGABRT|segfault|abort|assert|fatal|backtrace|core dump|watchdog' /data/Log/log0/main.txt | tail -120")); return;
+            case "log-kmsg": System.out.print(rpc("tail -150 /data/Log/log0/kernel.txt 2>/dev/null")); return;
+            case "log-window": System.out.print(rpc("tail -120 /data/Log/log0/main.txt")); return;
+            case "devices": System.out.print(rpc("ls -l /dev/fb* /dev/graphics/* /dev/dri/* 2>&1; echo ---FDS; p=$(pidof ECluster); echo PID:$p; ls -l /proc/$p/fd 2>/dev/null | grep -E 'fb|dri|graphics|display|video|shm'; echo ---MAPS; grep -E 'fb|drm|mali|kgsl|display' /proc/$p/maps 2>/dev/null | head -20")); return;
+            case "screencap": screencap("/dev/fb0"); return;
             case "writers": System.out.print(rpc("for p in /proc/[0-9]*; do for f in $p/fdinfo/*; do [ -r \"$f\" ] || continue; flags=$(awk '$1==\"flags:\" {print $2}' \"$f\"); case \"$flags\" in *1|*2|*3) fd=${f%/fdinfo/*}/fd/${f##*/}; target=$(readlink \"$fd\" 2>/dev/null); case \"$target\" in /app/*|/bin/*|/etc/*|/usr/*|/root/*|/lib/*) echo \"$p $fd $flags $target\";; esac;; esac; done; done")); return;
             case "remount-rw": System.out.print(rpc("mount -o remount,rw / && grep ' / ' /proc/mounts")); return;
             case "remount-ro": System.out.print(rpc("mount -o remount,ro /dev/mmcblk0p5 / 2>&1; echo MOUNT_RC:$?; grep ' / ' /proc/mounts")); return;
@@ -67,9 +104,65 @@ public final class IcmCardDeploy {
             case "activate-candidate-v4": System.out.print(rpc("cp " + CANDIDATE_V4 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V4")); return;
             case "activate-candidate-v5": System.out.print(rpc("cp " + CANDIDATE_V5 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V5")); return;
             case "activate-candidate-v6": System.out.print(rpc("cp " + CANDIDATE_V6 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V6")); return;
+            case "activate-candidate-v7": System.out.print(rpc("cp " + CANDIDATE_V7 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V7")); return;
+            case "activate-candidate-v8": System.out.print(rpc("cp " + CANDIDATE_V8 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V8")); return;
+            case "activate-candidate-v9": System.out.print(rpc("cp " + CANDIDATE_V9 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V9")); return;
+            case "activate-candidate-v10": System.out.print(rpc("cp " + CANDIDATE_V10 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V10")); return;
+            case "activate-candidate-v11": System.out.print(rpc("cp " + CANDIDATE_V11 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V11")); return;
+            case "activate-candidate-v12": System.out.print(rpc("cp " + CANDIDATE_V12 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V12")); return;
+            case "activate-candidate-v13": System.out.print(rpc("cp " + CANDIDATE_V13 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V13")); return;
+            case "activate-candidate-v14": System.out.print(rpc("cp " + CANDIDATE_V14 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V14")); return;
             case "restore-original": System.out.print(rpc("cp " + ORIGINAL + " " + ACTIVE + ".restore && chown 0:0 " + ACTIVE + ".restore && chmod 644 " + ACTIVE + ".restore && sync && mv -f " + ACTIVE + ".restore " + ACTIVE + " && sync && echo ACTIVE_ORIGINAL")); return;
             default: throw new IllegalArgumentException("operation is not allowlisted");
         }
+    }
+
+
+    /** Read-only framebuffer capture: prints sysfs geometry, then the raw mmap
+     *  bytes as base64 so the host can convert them to PNG. */
+    private static void screencap(String device) throws Exception {
+        String geo = rpc("for f in virtual_size stride bits_per_pixel modes rotate; do echo -n \"$f=\"; cat /sys/class/graphics/fb0/$f 2>/dev/null; echo; done");
+        System.out.print("GEO_BEGIN\n" + geo + "GEO_END\n");
+        System.out.flush();
+        long size = 0;
+        long stride = 0;
+        long vy = 0;
+        long bpp = 0;
+        for (String line : geo.split("\n")) {
+            if (line.startsWith("stride=")) stride = parseLongOrZero(line.substring(7).trim());
+            if (line.startsWith("virtual_size=")) {
+                String[] parts = line.substring(13).trim().split(",");
+                if (parts.length == 2) vy = parseLongOrZero(parts[1].trim());
+            }
+            if (line.startsWith("bits_per_pixel=")) bpp = parseLongOrZero(line.substring(15).trim());
+        }
+        if (stride > 0 && vy > 0 && bpp > 0) size = stride * vy * (bpp / 8);
+        if (size <= 0 || size > 16L * 1024 * 1024) {
+            String probe = rpc("awk '/\\/dev\\/fb0/ {print $1}' /proc/$(pidof ECluster)/maps | head -1");
+            if (!probe.trim().isEmpty()) {
+                String[] range = probe.trim().split("-");
+                if (range.length == 2) {
+                    size = Long.parseLong(range[1], 16) - Long.parseLong(range[0], 16);
+                }
+            }
+        }
+        if (size <= 0 || size > 16L * 1024 * 1024) throw new IOException("framebuffer size unknown");
+        System.out.println("SIZE=" + size);
+        System.out.flush();
+        // The meter-side shell RPC kills commands that run >5 s, so one big
+        // dd|gzip pass fails. Page the raw fb through small chunked reads
+        // (~100 ms each) instead; the host does the PNG work.
+        int chunks = (int) ((size + BLOCK - 1) / BLOCK);
+        for (int i = 0; i < chunks; i++) {
+            String encoded = rpc("dd if=" + device + " bs=" + BLOCK + " skip=" + i + " count=1 2>/dev/null | base64");
+            System.out.print(encoded.replaceAll("\\s+", ""));
+            System.out.flush();
+        }
+        System.out.println("\nEND");
+    }
+
+    private static long parseLongOrZero(String value) {
+        try { return Long.parseLong(value); } catch (NumberFormatException e) { return 0; }
     }
 
     private static void stage(String local, String remote) throws Exception {

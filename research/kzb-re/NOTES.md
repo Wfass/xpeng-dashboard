@@ -122,3 +122,43 @@ kzbtree_lite.py:按 [u32 name][u32 221][u32 meta] 头(允许任意字节对齐)�
 
 - music:`enable/msgtype/music{song,artist,progress,total,startPosition,status}`
 - navi:`navi{curRouteName,nextRouteName,segmentRemainDistDisplay,segmentRemainDistUnitDisplay,routeRemainDist…,nextManeuverID/…},maneuver{},lane{},camera{},locInfo{},msgType`
+
+## 进展 5(2026-11-20):绑定加载器语法 + 节点块边界钉死,v14 克隆候选就绪
+
+### loadBindings / loadBinding / loadObject(反汇编实测)
+
+- `loadBindings`(0x2b0d5c)= `[u32 N]` + N × `loadBinding`。
+- `loadBinding`(0x2b03b8)记录 = `[targetPropType][u32 a][u32 b][u32 c][N1]{N1×(string,u32,u32)}[N2]{N2×(string,u32)}[N3]{N3×variant}[N4]{N4×(kind + 9×u32)}`。N4 的 kind=0 分支固定读 9 个 u32(0x2b07c8..0x2b0984);kind=1 走另一分支。
+- `loadObject`(0x25cf08)= `[metaclass][name]` 然后按 metaclass 调注册 loader。
+- `loadPrefabNode` 读序补充:`loadProperties(props, bindings, bool)` → `u32 childCount` + 子节点 → `loadBindings` → `0x238a74`(**不读流**,只是把 props 向量回填)→ `u32 附加对象数` + `loadObject` → 状态管理器名 string。
+
+### Card_Music 节点表(实测,根节点子节点,`Text` 组是 720×720)
+
+`0x4 root(35 children)`、`0x7e8 Text(720×720)`、`0x810 Name`、`0x850 String1_Static(绑 269)`、`0x9ec Singer`、`0xa2c String1_Static(绑 270)`、`0xbc2 None`、`0xc73 None_1`、`0xd39 DataLayer`。`Text/Name/Singer` 的 childCount 实测都是 0 → 文字节点是**扁平的根子节点**,不是嵌套组。单节点块自定界:块尾是状态管理器名(0xDD=空串),下一节点名紧随其后(如 `0x850..0x9ec` = 412 字节,`0x9ec` 即 Singer 名)。
+
+未完全解释:每个已绑定文字块尾部有两段**同形 96 字节记录**,只有源绑定对不同(`[334]='..'`+79 与 `[336]='../../DataLayer'`+269/270);用 loadBinding 逐字段推演时最后一段与"附加对象/状态串"的边界仍差 2 个字,语义待定。**但这不影响块级克隆**:克隆整块(412 字节)字节级自洽。
+
+### v7 崩溃复盘(结论未定)
+
+v7 候选实测:两个克隆块各 412 字节替换 `None`(177B)/`None_1`(198B),slot 4149→4598 字节,与预期完全一致,节点标记扫描也干净 → **容器与块边界不是崩溃原因**。同一版本还首次让 worker 向 `0x21701601` 发送**不完整**导航 JSON(缺 maneuver/lane/camera/locInfo),仪表端导航解析缺字段可能直接踩空。因此 v7 崩溃有两个候选原因:克隆块本身,或导航报文。
+
+### v14(隔离实验,已离线校验,待上车)
+
+`patches/make_text_lyrics_card_v14.py` → `patches/card.text-lyrics.v14.kzb`
+(sha256 `a685cf9505aadd1b9e179e7a75457c3ea83958dab538fd43449d28763471cc37`,1253132 字节)
+
+- 在 v13 版式之上,把静态占位 `None` 换成 `String1_Static` 块的克隆:字体 26、高 80、宽 540、位置 (30,545)、constrain=0、绑定仍是**已验证的 Music.String1(269)**、名字沿用 `None`。
+- 与模板逐字节比较只有 11 处差异,全部是上述 5 个字段(高/宽/变换/字号/constrain)+ 名字;其它 401 字节与原厂一致;父节点 childCount 未变(同数量替换)。
+- 目的:只验证"克隆块能否被 Kanzi 加载并渲染"。若通过,v7 崩溃就指向导航报文,下个版本再把克隆改绑 `Navigation.Distance` 并补全导航 JSON。
+
+### v14 实车结果(2026-11-20):克隆文字块 = 致命,已回滚
+
+- 13:16 激活 v14 → ECluster 进入重启循环(PID 1480→1522→1569→1611→1654→1697→1739→1785,每 ~5 s 一次,每次都伴随 `UNHEALTHY ... kanziMainThread`)。这是 `kanziMainThread` **卡死**(不是段错误):管理线程等不到响应就 STOP,守护进程重启。
+- 13:17 回滚 v13 → PID 1158 稳定(CPU 时间持续增长),循环结束。v13 启动时也会有 2~4 条同样的 UNHEALTHY 日志但能存活,说明"日志出现"不等于致命,**PID 反复变化**才是。
+- 结论:**把已绑定的文字节点整块克隆并作为兄弟节点插入,即使字节完全自洽(仅 11 处字段差异、父节点子节点数不变),Kanzi 也会在加载阶段卡死**。v7 的崩溃原因就是克隆本身,不是导航报文。
+- 推测:每个已绑定文字块尾部那两段 96 字节同形记录是**按名字/键注册的对象**(记录里出现字符串 1='atlasSize'、0='atlasOffset'、2='Card.Card_Music.MusicTexture'),重复注册会撞键 → 加载线程死循环。要安全克隆必须先把这段记录的语义解出来并给克隆体换键(目前在字符串字典里没有现成键)。
+- 影响:**原生文字框的"每行独立字号"在不新增数据通道/不改 ECluster 的前提下做不了**。可选路线:①维持 v13(1 大 + 5 小,两种字号);②把歌词下方几行交给封面 Image2D 节点(worker 渲染 1:1 PNG,字号任意);③继续攻 96 字节记录(不确定能否成功)。
+
+### 运维经验:崩溃循环要在回滚前读日志
+
+`/data/Log/log0/main.txt` 在**整机重启**时被清空,但进程级重启(崩溃循环)不清。所以下次上实验版时先让它循环 2~3 次,用 `IcmCardDeploy log-signals` / `log-window` 读当时的日志,再回滚 —— 这样才有机会抓到 Kanzi 自己的报错。v14 这次回滚太快,日志已被重启清掉。

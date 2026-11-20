@@ -1,0 +1,292 @@
+{
+  "status": "V15 CANDIDATE; STRUCTURALLY VALIDATED, PENDING LIVE VISUAL CHECK",
+  "source": "/Users/wayne/个人/xpeng/ClusterLyrics/research/icm-root/app/hmi/bin/card.kzb",
+  "source_sha256": "a742743904465ba1932f4363ca034e385490132a758a7a29412616ed56920eac",
+  "output": "/Users/wayne/个人/xpeng/ClusterLyrics/patches/card.text-lyrics.v15.kzb",
+  "output_sha256": "37b3cd9b84b8afadc7de55bcf3de755f87e55819a7ef67f6ae26a2bc25567900",
+  "strategy": "Clone the whole bound group (Name) as a 5th child of the Text group, so its relative paths resolve like the factory row. The clone keeps Music.String2 (270) as its source property, so this build only proves that cloned groups load and render.",
+  "architecture": {
+    "rule": "DataLayer bindings live on the *group*; the inner TextBlock2D inherits Text via ('..', 79).",
+    "v14_failure": "v14 cloned the inner block only and placed it at the root, so ('..', 79) resolved to the root and the loader spun."
+  },
+  "clone": {
+    "edits": [
+      {
+        "kind": "clone-group-height",
+        "offset": "0x14",
+        "pid": 21,
+        "from": 77.0,
+        "to": 110.0
+      },
+      {
+        "kind": "clone-group-transform",
+        "offset": "0x24",
+        "pid": 20,
+        "from": [
+          1.0,
+          1.0,
+          0.0,
+          130.0,
+          470.0
+        ],
+        "to": [
+          1.0,
+          1.0,
+          0.0,
+          30.0,
+          545.0
+        ]
+      },
+      {
+        "kind": "clone-text-font",
+        "offset": "0xcd",
+        "pid": 78,
+        "from": 40.0,
+        "to": 32.0
+      },
+      {
+        "kind": "clone-text-height",
+        "offset": "0x54",
+        "pid": 21,
+        "from": 77.0,
+        "to": 110.0
+      },
+      {
+        "kind": "clone-text-width",
+        "offset": "0x9d",
+        "pid": 80,
+        "from": 360.0,
+        "to": 540.0
+      },
+      {
+        "kind": "clone-text-constrain",
+        "offset": "0xc5",
+        "pid": 274,
+        "from": 1,
+        "to": 0
+      },
+      {
+        "kind": "clone-binding-source",
+        "offset": "0x198",
+        "pid": 270,
+        "from": 269,
+        "to": 270
+      },
+      {
+        "kind": "text-child-count",
+        "offset": "0x80c",
+        "from": 4,
+        "to": 5
+      }
+    ],
+    "group_range": [
+      "0x810",
+      "0x9ec"
+    ],
+    "insert_at": "0xd2d"
+  },
+  "prefab_edits": [
+    {
+      "offset": "0x22b",
+      "property": 21,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x23b",
+      "property": 80,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x3d4",
+      "property": 21,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x3dc",
+      "property": 80,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x8dd",
+      "property": 78,
+      "kind": "row1-fontsize",
+      "from": 40.0,
+      "to": 44.0
+    },
+    {
+      "offset": "0xabb",
+      "property": 78,
+      "kind": "row2-fontsize",
+      "from": 29.0,
+      "to": 26.0
+    },
+    {
+      "offset": "0x4f",
+      "property": 269,
+      "kind": "default-string",
+      "from": "知否知否应是绿肥红瘦",
+      "to": "歌词卡片等待音乐播放"
+    },
+    {
+      "offset": "0x75",
+      "property": 270,
+      "kind": "default-string",
+      "from": "陈奕迅",
+      "to": "无歌词"
+    },
+    {
+      "offset": "0x62e",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        435.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        300.0
+      ]
+    },
+    {
+      "offset": "0x840",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        470.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        30.0,
+        225.0
+      ]
+    },
+    {
+      "offset": "0xa1c",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        537.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        30.0,
+        320.0
+      ]
+    },
+    {
+      "offset": "0x82c",
+      "property": 80,
+      "kind": "row1-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0x8ad",
+      "property": 80,
+      "kind": "row1-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    },
+    {
+      "offset": "0xa08",
+      "property": 80,
+      "kind": "row2-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0xa93",
+      "property": 80,
+      "kind": "row2-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    },
+    {
+      "offset": "0x612",
+      "property": 21,
+      "kind": "bar-height",
+      "from": 8.0,
+      "to": 0.0
+    },
+    {
+      "offset": "0x6b5",
+      "property": 21,
+      "kind": "bar-bg-height",
+      "from": 8.0,
+      "to": 0.0
+    },
+    {
+      "offset": "0x824",
+      "property": 21,
+      "kind": "row1-height",
+      "from": 77.0,
+      "to": 130.0
+    },
+    {
+      "offset": "0x864",
+      "property": 21,
+      "kind": "row1-textblock-height",
+      "from": 77.0,
+      "to": 130.0
+    },
+    {
+      "offset": "0xa00",
+      "property": 21,
+      "kind": "row2-height",
+      "from": 55.0,
+      "to": 215.0
+    },
+    {
+      "offset": "0xa40",
+      "property": 21,
+      "kind": "row2-textblock-height",
+      "from": 55.0,
+      "to": 215.0
+    },
+    {
+      "offset": "0x8d5",
+      "property": 274,
+      "kind": "row1-constrain",
+      "from": 1,
+      "to": 0
+    },
+    {
+      "offset": "0xab3",
+      "property": 274,
+      "kind": "row2-constrain",
+      "from": 1,
+      "to": 0
+    }
+  ],
+  "unvalidated": [
+    "Kanzi loads the cloned group without errors",
+    "the third row renders at its own font size",
+    "vertical space: the new row sits at y=545..655 inside the 720 card"
+  ]
+}

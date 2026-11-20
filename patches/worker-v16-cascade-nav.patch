@@ -1,0 +1,83 @@
+diff --git a/src/MusicLyrics.java b/src/MusicLyrics.java
+index 76d582121..5ae94350c 100644
+--- a/src/MusicLyrics.java
++++ b/src/MusicLyrics.java
+@@ -46,12 +46,28 @@ public class MusicLyrics {
+   }
+   /** Navigation text channel (0x21701601). The ICM nav handler cJSON-parses the
+    *  buffer from byte 0 (no length prefix, unlike the music bundle), so the raw
+-   *  JSON bytes are queued as-is. Only the two free-text fields are set:
++   *  JSON bytes are queued as-is. The handler logs (and defaults) any field it
++   *  cannot find, so the message carries the full flat field set with neutral
++   *  numbers while only the two display strings carry lyric text:
+    *  navi.segmentRemainDistDisplay -> DataLayer.Card.Navigation.Distance,
+-   *  navi.nextRouteName -> DataLayer.Card.Navigation.RoadName. Guidance state
+-   *  fields are omitted so guidance visibility is untouched. */
++   *  navi.nextRouteName            -> DataLayer.Card.Navigation.RoadName.
++   *  Nested objects (maneuver/lane/camera/locInfo) stay absent: guidance
++   *  visibility is a separate DBus signal, so no guidance UI turns on. */
+   static void sendNavText(Object shm,String distanceLine,String roadLine)throws Exception{
+-    JSONObject navi=new JSONObject().put("segmentRemainDistDisplay",distanceLine).put("nextRouteName",roadLine);
++    JSONObject navi=new JSONObject()
++      .put("curRouteName",roadLine)
++      .put("nextRouteName",roadLine)
++      .put("isShowExitInfo",0).put("exitInfo","")
++      .put("segmentRemainDist",0).put("segmentRemainDistDisplay",distanceLine)
++      .put("segmentRemainDistUnitDisplay",0).put("segmentRemainProgress",0)
++      .put("routeRemainDist",0.0).put("routeRemainDistDisplay","")
++      .put("routeRemainDistUnitDisplay",0).put("routeRemainTime",0.0)
++      .put("routeRemainLightCnt",0).put("viaRemainCnt",0).put("viaRemainTime",0.0)
++      .put("isTightTurnShow",0).put("smartStatus",0)
++      .put("nextManeuverID",0).put("nextManeuverDist",0)
++      .put("nextManeuverDistDisplay","").put("nextManeuverDistUnitDisplay",0)
++      .put("isLaneShow",0).put("laneType",0)
++      .put("isCameraShow",0).put("isIntervalCameraShow",0);
+     JSONObject data=new JSONObject().put("enable","1").put("navi",navi);
+     byte[] json=data.toString().getBytes(StandardCharsets.UTF_8);
+     Method m=ParcelFileDescriptor.class.getDeclaredMethod("fromData",byte[].class,String.class);m.setAccessible(true);
+@@ -195,7 +211,7 @@ public class MusicLyrics {
+       String line="";int index=-1;
+       for(int i=0;i<lines.size();i++)if(lines.get(i).time<=position){index=i;line=lines.get(i).text;}else break;
+       Style style=Style.load();
+-      String song;String subtitle;
++      String song;String subtitle;String navLine2="",navLine3="";
+       if(style.renderMode==0){
+         // Native text lyrics card, three lines total: the large row carries only
+         // the current line; the small row carries the next two lines as two
+@@ -209,6 +225,7 @@ public class MusicLyrics {
+         List<String> ahead=lyricAhead(lines,index,AHEAD_LINES);
+         String next=ahead.size()>0?ahead.get(0):"";
+         String afterNext=ahead.size()>1?ahead.get(1):"";
++        navLine2="";navLine3="";
+         song=current;
+         if(style.pairPrevious){
+           // Optional: small row reads the previous line plus the next line.
+@@ -218,9 +235,16 @@ public class MusicLyrics {
+           pair.append(next);
+           subtitle=pair.toString();
+         }else{
+-          StringBuilder look=new StringBuilder(next);
+-          for(int i=1;i<ahead.size();i++)look.append('\n').append(ahead.get(i));
+-          subtitle=look.toString();
++          // v16 card: one line per row so every row can use its own font size.
++          // Row 2 = String2 (music channel), rows 3/4 = navigation text channels.
++          subtitle=next;
++          navLine2=ahead.size()>1?ahead.get(1):"";
++          StringBuilder rest=new StringBuilder();
++          for(int i=2;i<ahead.size();i++){
++            if(rest.length()>0)rest.append('\n');
++            rest.append(ahead.get(i));
++          }
++          navLine3=rest.toString();
+         }
+       }else{
+         song=title;subtitle=artist;
+@@ -235,7 +259,7 @@ public class MusicLyrics {
+         if(restore)image=album(md);
+         else if(style.renderMode==0)image=new byte[0];
+         else image=render(context,title,artist,lines,index,style.visibleRows);
+-        send(shm,message,image);lastKey=key;sentAt=now;count++;
++        send(shm,message,image);sendNavText(shm,navLine2,navLine3);lastKey=key;sentAt=now;count++;
+         if(count==1||count%15==0||restore)System.out.println("MUSIC_SUBMITTED count="+count+" lineIndex="+index+" positionMs="+position+" restore="+restore+" renderMode="+style.renderMode+" imageBytes="+image.length);
+       }
+       if(restore)return;Thread.sleep(250);

@@ -162,3 +162,65 @@ v7 候选实测:两个克隆块各 412 字节替换 `None`(177B)/`None_1`(198B),
 ### 运维经验:崩溃循环要在回滚前读日志
 
 `/data/Log/log0/main.txt` 在**整机重启**时被清空,但进程级重启(崩溃循环)不清。所以下次上实验版时先让它循环 2~3 次,用 `IcmCardDeploy log-signals` / `log-window` 读当时的日志,再回滚 —— 这样才有机会抓到 Kanzi 自己的报错。v14 这次回滚太快,日志已被重启清掉。
+
+## 进展 6(2026-11-20):整树解析器吃穿全部字节 —— 绑定在「组」节点上
+
+`research/kzb-re/kzbwalk.py`(递归解析器)对 `/Prefabs/Card_Music` **恰好消费 0x1035 = 载荷长度**,不再有"无法解释的 96 字节"。之前误判的原因:把组节点尾部的绑定记录算到了子文字节点头上。
+
+### 修正后的节点语法(全部实测,读非对齐)
+
+```
+node      := name(4) tag(4=0xDD) meta(4) props propBindings
+             childCount(4) children(node×) bindings objects stateString(4)
+props     := count(4) count*( pid(4) value )
+propBind  := count(4) count*( pid(4) len(4) bytes(len) )
+binding   := target(4) a(4) b(4) c(4)
+             n1(4) n1*( path:string(4) propType(4) u32(4) )
+             n2(4) n2*( string(4) )
+             n3(4) n3*( variant: type(4) + payload )
+             n4(4) n4*( kind(4) + kind==0 ? 9*u32 : … )
+variant   := type(4)+payload, 尺寸取属性类型表: 0/1/2=4, 3=16, 4=8, 5=12, 6=16, 7=36, 8=64, 9/11=u32 len+bytes, 12=20, 13=40
+```
+
+新增实测属性编码:`7`/`76`/`117` = sized string(数据源 URL、状态管理器 URL、音乐纹理名),`22` = f32,`123` = vec2(8B),`212` = sized string(画刷 URL),`32` = sized string(遮罩纹理 URL)。
+
+### Card_Music 真实树(4 个根子节点)
+
+```
+Card_Music(root, props: 7=Data Source URL, 117=纹理名, 269=String1 默认, 270=String2 默认, 76=状态管理器)
+├─ Image(0xb9)                      kids=4
+│  ├─ DefaltCover(0xd1)  meta18      bind115←('../inImage',115)
+│  ├─ NoneAlbum(0x1d9)   kids=1      bind115←('../inImage',115)
+│  ├─ Album(0x1f1)       meta17      唱片mask + Map Mask 画刷 + Visible=0 + SRT(1,-1,0,235,171) + pb[34]←'pic_music_album_cover_240'
+│  └─ Image(0x4f2)       meta18      pb[124]←'card_music_pause'
+├─ Text(0x7e8, 720×720)  kids=4
+│  ├─ Name(0x810)        kids=1      **bind79 ← ('../../DataLayer', 269)**   ← 绑在组上
+│  │  └─ String1_Static(0x850) 字号40 bind79←('..',79) 继承父 Text
+│  ├─ Singer(0x9ec)      kids=1      **bind79 ← ('../../DataLayer', 270)**
+│  │  └─ String1_Static(0xa2c) 字号29 bind79←('..',79)
+│  ├─ None(0xbc2)        静态 Text='随时随地'  无绑定
+│  └─ None_1(0xc73)      静态 Text='听我想听的声音' 无绑定
+├─ bar(0x5fe)             kids=2(bg, light)  bind115←('../DataLayer',272)
+└─ DataLayer(0xd39)       bind117/146←##Template; 269/270/271/272/280 空绑定
+```
+
+关键结论:
+- **文字行是"组 + 子文字块"两层**:组承担 DataLayer 绑定,子块用 `('..',79)` 继承。所以克隆一行 = 克隆整个组(组+子块),而不是只克隆文字块。v14 只克隆了子块、且放到根下,`..` 指向根 → 解析死循环(Kanzi 卡死)。**这是 v14/v7 崩溃的真正原因。**
+- `InImage(0x39a)` 的 `bind34 ← ('##Template',117)` 说明它显示**运行时音乐纹理**;它的 `唱片mask` 是**圆角矩形遮罩**(4 角圆角),可以直接拉宽当"歌词条带",不需要换画刷。
+- root 的 117 属性是纹理名字符串,DataLayer 把它推进模板 → InImage 采样。
+
+v15 计划(修正版):克隆整个 `Name` 组(0x810..0x9ec,476B)作为 Text 的第 5 个子节点,组绑定改 336→nav/Distance 等,子块字号/几何各自改;图片条带方案备用。
+
+### v15/v16 实车结果(2026-11-20):按「组」克隆成功,原生多文字框打通
+
+- **v15**(`make_text_lyrics_card_v15.py`):把 `Name` 组(0x810..0x9ec,476B)整块克隆成 Text 组第 5 个子节点,组绑定源 269→270,子块字号 40→32、位置 ty 470→545。实车:PID 稳定、**底部多出一行 32px 独立字号文字**,克隆组正常加载。→ 克隆单位=组,已确认。
+- **v16**(`make_text_lyrics_card_v16.py`):再克隆一行,四行级联字号 44/30/26/22,第 3/4 行绑定 `Navigation.Distance(178)`/`Navigation.RoadName(181)`。实车:**四行全部渲染、字号各自生效**,但第 3/4 行显示占位串 "Text" —— 绑定生效、**导航数据未到达**。
+- 导航通道排查:`178/181` 属性 id 正确(/$property_dictionary 实测);反汇编 `_HandleOnIcmSendNavMsgChanged(0xd20cc..0xd21e0)` 显示仪表把缓冲当**纯 NUL 结尾 JSON** 解析(无长度前缀),依次调用 6 个子解析器后删除 cJSON。worker 已按此发送(带/不带 4 字节长度前缀都试过),仪表日志里**没有任何 navi 解析痕迹**(连 "no curRouteName!" 都没有)→ 报文很可能在 CDM/ICM 侧就没进到仪表,或属性写入被路由过滤。下一步:故意发坏 JSON 看是否出现 "Fail to parse navi cjson",以区分「没投递」还是「解析了但没写值」。
+- 现场已回滚:**仪表 = v13**(已批准版式,SHA f1fe4675…),worker 回滚到 v13 语义(5 行 lookahead)。v16 的 worker 改动存为 `patches/worker-v16-cascade-nav.patch`,等导航通道打通后再应用。
+
+### 自定义卡片能力清单(现在可用的)
+
+1. 全树解析:`research/kzb-re/kzbtree.py`(断言 payload 恰好消费完)。
+2. 克隆任意「组」并改绑/改字号/改几何:见 `make_text_lyrics_card_v15.py`(断言属性 id+原值,插入后重新解析校验)。
+3. 新增/改文字行、隐藏节点、改画刷/遮罩 URL(同长度或变长度均可,容器重建已验证)。
+4. 仪表截图 `./meter-shot.sh`(1920×720,走 /dev/fb0),上车即可目检。

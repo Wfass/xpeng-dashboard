@@ -1,0 +1,212 @@
+{
+  "status": "V6 CANDIDATE; STATICALLY VALIDATED, PENDING LIVE VISUAL CHECK",
+  "source": "/Users/wayne/个人/xpeng/ClusterLyrics/research/icm-root/app/hmi/bin/card.kzb",
+  "source_sha256": "a742743904465ba1932f4363ca034e385490132a758a7a29412616ed56920eac",
+  "output": "/Users/wayne/个人/xpeng/ClusterLyrics/patches/card.text-lyrics.v12.kzb",
+  "output_sha256": "b9d677d81bbd63e9309327ba1b82068b6f3d256279304cac61ce7db51f35acc7",
+  "strategy": "four-line native-text layout: row1 (font 44, y=225, height 130) carries only the current line; row2 (font 28, y=330, height 155) shows the next three lines as three paragraphs. Progress bar stays fully hidden at height 0.",
+  "prefab_edits": [
+    {
+      "offset": "0x22b",
+      "property": 21,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x23b",
+      "property": 80,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x3d4",
+      "property": 21,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x3dc",
+      "property": 80,
+      "kind": "cover-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x8dd",
+      "property": 78,
+      "kind": "row1-fontsize",
+      "from": 40.0,
+      "to": 44.0
+    },
+    {
+      "offset": "0xabb",
+      "property": 78,
+      "kind": "row2-fontsize",
+      "from": 29.0,
+      "to": 28.0
+    },
+    {
+      "offset": "0x4f",
+      "property": 269,
+      "kind": "default-string",
+      "from": "知否知否应是绿肥红瘦",
+      "to": "歌词卡片等待音乐播放"
+    },
+    {
+      "offset": "0x75",
+      "property": 270,
+      "kind": "default-string",
+      "from": "陈奕迅",
+      "to": "无歌词"
+    },
+    {
+      "offset": "0x62e",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        435.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        300.0
+      ]
+    },
+    {
+      "offset": "0x840",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        470.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        30.0,
+        225.0
+      ]
+    },
+    {
+      "offset": "0xa1c",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        537.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        30.0,
+        330.0
+      ]
+    },
+    {
+      "offset": "0x82c",
+      "property": 80,
+      "kind": "row1-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0x8ad",
+      "property": 80,
+      "kind": "row1-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    },
+    {
+      "offset": "0xa08",
+      "property": 80,
+      "kind": "row2-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0xa93",
+      "property": 80,
+      "kind": "row2-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    },
+    {
+      "offset": "0x612",
+      "property": 21,
+      "kind": "bar-height",
+      "from": 8.0,
+      "to": 0.0
+    },
+    {
+      "offset": "0x6b5",
+      "property": 21,
+      "kind": "bar-bg-height",
+      "from": 8.0,
+      "to": 0.0
+    },
+    {
+      "offset": "0x824",
+      "property": 21,
+      "kind": "row1-height",
+      "from": 77.0,
+      "to": 130.0
+    },
+    {
+      "offset": "0x864",
+      "property": 21,
+      "kind": "row1-textblock-height",
+      "from": 77.0,
+      "to": 130.0
+    },
+    {
+      "offset": "0xa00",
+      "property": 21,
+      "kind": "row2-height",
+      "from": 55.0,
+      "to": 155.0
+    },
+    {
+      "offset": "0xa40",
+      "property": 21,
+      "kind": "row2-textblock-height",
+      "from": 55.0,
+      "to": 155.0
+    },
+    {
+      "offset": "0x8d5",
+      "property": 274,
+      "kind": "row1-constrain",
+      "from": 1,
+      "to": 0
+    },
+    {
+      "offset": "0xab3",
+      "property": 274,
+      "kind": "row2-constrain",
+      "from": 1,
+      "to": 0
+    }
+  ],
+  "unvalidated": [
+    "three lookahead paragraphs render as three lines at font 28 within 155px",
+    "a long current line wrapping to two lines (44px x2) still clears row2 at y=330",
+    "row2 paragraphs share one FontSize property (Kanzi TextBlock limitation)"
+  ]
+}

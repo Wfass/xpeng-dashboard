@@ -13,6 +13,8 @@ import java.lang.reflect.*;
 
 /** Lyrics in the original instrument music card. Never accesses navigation services/properties. */
 public class MusicLyrics {
+  /** Lookahead lyric lines sent in the small row (next, next+1, next+2). */
+  static final int AHEAD_LINES=5;
   static final String STYLE_PATH="/storage/emulated/0/Android/data/com.xpeng.clusterlyrics.control/files/lyrics-style.json";
   public static void main(final String[] args)throws Exception{
     if(args.length>0&&args[0].equals("--vehicle-status")){vehicleStatus();return;}
@@ -164,6 +166,20 @@ public class MusicLyrics {
     }
     return "";
   }
+  /** Collect up to `count` distinct non-empty lines after `index`.
+   *  LRC files repeat a line for every timestamp (and carry blank spacer
+   *  rows), so a naive index+1/index+2 pair can return the same text twice.
+   *  Skips blanks and any line identical to the one already collected. */
+  static List<String> lyricAhead(List<ClusterLyrics.Line> lines,int index,int count){
+    List<String> out=new ArrayList<>();
+    String last=index>=0&&index<lines.size()?lines.get(index).text.trim():"";
+    for(int i=index+1;i<lines.size()&&out.size()<count;i++){
+      String text=lines.get(i).text.trim();
+      if(text.isEmpty()||text.equals(last))continue;
+      out.add(text); last=text;
+    }
+    return out;
+  }
   static void work(MediaSessionManager manager,Object shm,Context context,boolean restore)throws Exception{
     String cached="",lastKey="";long sentAt=0,count=0;List<ClusterLyrics.Line> lines=new ArrayList<>();
     while(true){
@@ -181,19 +197,35 @@ public class MusicLyrics {
       Style style=Style.load();
       String song;String subtitle;
       if(style.renderMode==0){
-        // Native text lyrics card. Row 1 (large) = current line; Kanzi wraps
-        // it onto extra lines when long. Row 2 (small) = previous and/or next
-        // line separated by a newline so the card reads like scrolling lyrics.
-        String current=line.trim().isEmpty()?(lines.isEmpty()?"暂无歌词":"♪"):line.trim();
-        String previous=lyricLine(lines,index-1),next=lyricLine(lines,index+1);
-        StringBuilder pair=new StringBuilder();
-        if(style.pairPrevious&&!previous.isEmpty()){pair.append(previous);if(!next.isEmpty())pair.append('\n');}
-        pair.append(next);
-        song=current;subtitle=pair.toString();
+        // Native text lyrics card, three lines total: the large row carries only
+        // the current line; the small row carries the next two lines as two
+        // paragraphs so the whole reading flow fits without a large empty gap.
+        // A timed blank LRC row (or the moment just before a new line) must not
+        // blank the large row: keep showing the last real line instead of a
+        // placeholder so the text does not disappear and reappear on switch.
+        String current=line.trim();
+        if(current.isEmpty())current=lyricLine(lines,index);
+        if(current.isEmpty())current=lines.isEmpty()?"暂无歌词":"♪";
+        List<String> ahead=lyricAhead(lines,index,AHEAD_LINES);
+        String next=ahead.size()>0?ahead.get(0):"";
+        String afterNext=ahead.size()>1?ahead.get(1):"";
+        song=current;
+        if(style.pairPrevious){
+          // Optional: small row reads the previous line plus the next line.
+          String previous=lyricLine(lines,index-1);
+          StringBuilder pair=new StringBuilder(previous);
+          if(!previous.isEmpty()&&!next.isEmpty())pair.append('\n');
+          pair.append(next);
+          subtitle=pair.toString();
+        }else{
+          StringBuilder look=new StringBuilder(next);
+          for(int i=1;i<ahead.size();i++)look.append('\n').append(ahead.get(i));
+          subtitle=look.toString();
+        }
       }else{
         song=title;subtitle=artist;
       }
-      String key=title+"|"+index+"|"+playing+"|"+style.renderMode+"|"+style.pairPrevious;
+      String key=title+"|"+song+"|"+subtitle+"|"+playing+"|"+style.renderMode+"|"+style.pairPrevious;
       long now=SystemClock.elapsedRealtime();
       long keepalive=style.renderMode==0?5000:1000;
       if(restore||!key.equals(lastKey)||now-sentAt>=keepalive){
@@ -203,15 +235,7 @@ public class MusicLyrics {
         if(restore)image=album(md);
         else if(style.renderMode==0)image=new byte[0];
         else image=render(context,title,artist,lines,index,style.visibleRows);
-        send(shm,message,image);
-        if(style.renderMode==0&&!restore){
-          // Feed the two extra card rows through the navigation text channel.
-          String prev1=lyricLine(lines,index-1),prev2=lyricLine(lines,index-2);
-          sendNavText(shm,prev2,prev1);
-        }else if(restore){
-          sendNavText(shm,"","");
-        }
-        lastKey=key;sentAt=now;count++;
+        send(shm,message,image);lastKey=key;sentAt=now;count++;
         if(count==1||count%15==0||restore)System.out.println("MUSIC_SUBMITTED count="+count+" lineIndex="+index+" positionMs="+position+" restore="+restore+" renderMode="+style.renderMode+" imageBytes="+image.length);
       }
       if(restore)return;Thread.sleep(250);

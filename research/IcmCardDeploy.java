@@ -34,6 +34,14 @@ public final class IcmCardDeploy {
     private static final String CANDIDATE_V14 = "/data/icm-card-candidate-v14.kzb";
     private static final String CANDIDATE_V15 = "/data/icm-card-candidate-v15.kzb";
     private static final String CANDIDATE_V16 = "/data/icm-card-candidate-v16.kzb";
+    private static final String CANDIDATE_V17 = "/data/icm-card-candidate-v17.kzb";
+    private static final String CANDIDATE_V18 = "/data/icm-card-candidate-v18.kzb";
+    private static final String CANDIDATE_V19 = "/data/icm-card-candidate-v19.kzb";
+    private static final String INJECT = "/data/liblyrics_inject.so";
+    private static final String INJECT_T = "/data/liblyrics_inject-t.so";
+    private static final String LOCAL_INJECT = "/data/local/tmp/liblyrics_inject.so";
+    private static final String LOCAL_INJECT_T = "/data/local/tmp/liblyrics_inject-t.so";
+    private static final String WRAPPER_B64 = "IyEvYmluL3NoCkxEX1BSRUxPQUQ9L2RhdGEvbGlibHlyaWNzX2luamVjdC5zbyBleGVjIC9hcHAvaG1pL2Jpbi9FQ2x1c3Rlci5yZWFsICIkQCIK";
     private static final String LOCAL_ORIGINAL = "/data/local/tmp/icm-card-original.kzb";
     private static final String LOCAL_CANDIDATE = "/data/local/tmp/icm-card-candidate.kzb";
     private static final String LOCAL_CANDIDATE_V2 = "/data/local/tmp/icm-card-candidate-v2.kzb";
@@ -51,6 +59,9 @@ public final class IcmCardDeploy {
     private static final String LOCAL_CANDIDATE_V14 = "/data/local/tmp/icm-card-candidate-v14.kzb";
     private static final String LOCAL_CANDIDATE_V15 = "/data/local/tmp/icm-card-candidate-v15.kzb";
     private static final String LOCAL_CANDIDATE_V16 = "/data/local/tmp/icm-card-candidate-v16.kzb";
+    private static final String LOCAL_CANDIDATE_V17 = "/data/local/tmp/icm-card-candidate-v17.kzb";
+    private static final String LOCAL_CANDIDATE_V18 = "/data/local/tmp/icm-card-candidate-v18.kzb";
+    private static final String LOCAL_CANDIDATE_V19 = "/data/local/tmp/icm-card-candidate-v19.kzb";
     private static final String AGENT = "/data/icm-agent/icm-agent";
     private static final String LOCAL_AGENT = "/data/local/tmp/icm-agent";
     private static final String AGENT_DIR = "/data/icm-agent";
@@ -61,7 +72,7 @@ public final class IcmCardDeploy {
     private static int session = (int) (System.currentTimeMillis() & 0xffff);
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 1) throw new IllegalArgumentException("operation required");
+        if (args.length < 1) throw new IllegalArgumentException("operation required");
         switch (args[0]) {
             case "stage-original": stage(LOCAL_ORIGINAL, ORIGINAL); return;
             case "stage-candidate": stage(LOCAL_CANDIDATE, CANDIDATE); return;
@@ -80,6 +91,30 @@ public final class IcmCardDeploy {
             case "stage-candidate-v14": stage(LOCAL_CANDIDATE_V14, CANDIDATE_V14); return;
             case "stage-candidate-v15": stage(LOCAL_CANDIDATE_V15, CANDIDATE_V15); return;
             case "stage-candidate-v16": stage(LOCAL_CANDIDATE_V16, CANDIDATE_V16); return;
+            case "stage-candidate-v17": stage(LOCAL_CANDIDATE_V17, CANDIDATE_V17); return;
+            case "stage-candidate-v18": stage(LOCAL_CANDIDATE_V18, CANDIDATE_V18); return;
+            case "stage-candidate-v19": stage(LOCAL_CANDIDATE_V19, CANDIDATE_V19); return;
+            case "stage-debug": System.out.print(rpc("df -h /data /tmp 2>&1; echo ---FILES; ls -l /data/icm-card-candidate-v19.kzb* 2>&1; echo ---DMESG; dmesg 2>/dev/null | tail -15")); return;
+            case "lyrics-file": System.out.print(rpc("ls -l /tmp/lyrics-live.txt 2>&1; echo ---OD; od -An -c /tmp/lyrics-live.txt 2>/dev/null | head -8")); return;
+            case "stage-inject": stage(LOCAL_INJECT, INJECT); return;
+            case "stage-inject-t": stage(LOCAL_INJECT_T, INJECT_T); return;
+            case "install-wrapper": System.out.print(rpc("cp -p /app/hmi/bin/ECluster /app/hmi/bin/ECluster.real && printf '%s' '" + WRAPPER_B64 + "' | base64 -d > /app/hmi/bin/ECluster.new && chown 0:0 /app/hmi/bin/ECluster.new && chmod 755 /app/hmi/bin/ECluster.new && sync && mv -f /app/hmi/bin/ECluster.new /app/hmi/bin/ECluster && sync && echo WRAPPER_OK")); return;
+            case "restore-wrapper": System.out.print(rpc("if [ -f /app/hmi/bin/ECluster.real ]; then cp -p /app/hmi/bin/ECluster.real /app/hmi/bin/ECluster && echo RESTORED; else echo NO_BACKUP; fi")); return;
+            case "wrapper-status": System.out.print(rpc("ls -l /app/hmi/bin/ECluster /app/hmi/bin/ECluster.real; echo ---HEAD; head -3 /app/hmi/bin/ECluster; echo ---LOG; tail -10 /tmp/lyrics-inject.log 2>/dev/null")); return;
+            case "rm-inject": System.out.print(rpc("rm -f " + INJECT + " " + INJECT + ".b64.part && echo RM_OK")); return;
+            case "busybox-info": System.out.print(rpc("grep -a -o 'ld-linux.so[.0-9]*' /bin/busybox | head -2; echo ---ELF; head -c 20 /bin/busybox | od -An -tx1")); return;
+            case "hook-test": System.out.print(rpc("ls -l /bin/ls /bin/date /bin/busybox 2>&1; readlink -f /bin/ls 2>&1; echo ---RUN; LD_PRELOAD=/data/liblyrics_inject.so /bin/ls / >/dev/null 2>&1; echo LS_RC=$?; LD_PRELOAD=/data/liblyrics_inject.so /bin/date 2>&1 | head -2; echo ---LOG; cat /tmp/lyrics-inject.log 2>/dev/null")); return;
+            case "restart-ec": System.out.print(rpc("rm -f /tmp/lyrics-inject.log; kill -9 $(pidof ECluster.real) 2>/dev/null; sleep 5; echo PID=$(pidof ECluster.real); echo ---LOG; cat /tmp/lyrics-inject.log 2>/dev/null")); return;
+            case "so-check": System.out.print(rpc("ls -l /data/liblyrics_inject.so; busybox sha256sum /data/liblyrics_inject.so; echo PID=$(pidof ECluster.real)")); return;
+            case "so-status": System.out.print(rpc("ls -l /data/liblyrics_inject.so; busybox sha256sum /data/liblyrics_inject.so; echo ---LOG; rm -f /tmp/lyrics-inject.log; kill -9 $(pidof ECluster.real) 2>/dev/null; echo KILLED; sleep 3; ps -ef | grep '[E]Cluster'; echo ---NEWLOG; cat /tmp/lyrics-inject.log 2>/dev/null")); return;
+            case "bind-test": System.out.print(rpc("LD_DEBUG=bindings LD_PRELOAD=/data/liblyrics_inject-t.so /bin/date 2>&1 | grep -E 'gettimeofday|clock_gettime|liblyrics' | head -12")); return;
+            case "hook-test2": System.out.print(rpc("rm -f /tmp/lyrics-inject.log; LD_PRELOAD=/data/liblyrics_inject-t.so /bin/date 2>&1 | head -2; echo ---LOG; cat /tmp/lyrics-inject.log 2>/dev/null")); return;
+            case "inject-full": System.out.print(rpc("cat /tmp/lyrics-inject.log 2>/dev/null; echo ---SO; ls -l /data/liblyrics_inject*; echo ---MAPSFULL; p=$(pidof ECluster.real || pidof ECluster); grep -a liblyrics /proc/$p/maps")); return;
+            case "cardxml": System.out.print(rpc("ls -l /app/hmi/bin/xml/card.xml; echo ---XML; cat /app/hmi/bin/xml/card.xml 2>/dev/null | head -c 6000")); return;
+            case "cardxml-music": System.out.print(rpc("grep -n -i -A30 'Music' /app/hmi/bin/xml/card.xml | head -80")); return;
+            case "cardxml-add-lyrics": System.out.print(rpc("mount -o remount,rw / && cp -p /app/hmi/bin/xml/card.xml /data/card.xml.orig && sed 's|</Card>|    <Lyrics>\\n        <Row1 type=\"string\"></Row1>\\n        <Row2 type=\"string\"></Row2>\\n        <Row3 type=\"string\"></Row3>\\n        <Row4 type=\"string\"></Row4>\\n    </Lyrics>\\n</Card>|' /app/hmi/bin/xml/card.xml > /data/card.xml.new && grep -c Lyrics /data/card.xml.new && cp /data/card.xml.new /app/hmi/bin/xml/card.xml && sync && mount -o remount,ro /dev/mmcblk0p5 / && echo XML_OK")); return;
+            case "cardxml-tail": System.out.print(rpc("tail -12 /app/hmi/bin/xml/card.xml; echo ---ORIG; ls -l /data/card.xml.orig 2>&1")); return;
+            case "cardxml-restore": System.out.print(rpc("if [ -f /data/card.xml.orig ]; then cp -p /data/card.xml.orig /app/hmi/bin/xml/card.xml && sync && echo XML_RESTORED; else echo NO_BACKUP; fi")); return;
             case "dump-active": dump(ACTIVE); return;
             case "dump-original": dump(ORIGINAL); return;
             case "dump-candidate": dump(CANDIDATE); return;
@@ -98,16 +133,24 @@ public final class IcmCardDeploy {
             case "dump-candidate-v14": dump(CANDIDATE_V14); return;
             case "dump-candidate-v15": dump(CANDIDATE_V15); return;
             case "dump-candidate-v16": dump(CANDIDATE_V16); return;
+            case "dump-candidate-v17": dump(CANDIDATE_V17); return;
+            case "dump-candidate-v18": dump(CANDIDATE_V18); return;
+            case "dump-candidate-v19": dump(CANDIDATE_V19); return;
             case "stage-agent": stage(LOCAL_AGENT, AGENT); return;
             case "agent-start": System.out.print(rpc("mkdir -p " + AGENT_DIR + " && chmod 755 " + AGENT + " && cd " + AGENT_DIR + " && (setsid ./icm-agent " + AGENT_HOST + " " + AGENT_PORT + " > agent.log 2>&1 < /dev/null & echo $! > agent.pid) ; sleep 2 ; cat agent.pid ; tail -2 agent.log 2>/dev/null")); return;
             case "agent-stop": System.out.print(rpc("p=$(cat " + AGENT_DIR + "/agent.pid 2>/dev/null); [ -n \"$p\" ] && kill $p; sleep 1; ps -ef | grep '[i]cm-agent' || echo AGENT_STOPPED")); return;
             case "agent-status": System.out.print(rpc("echo -n 'pid='; cat " + AGENT_DIR + "/agent.pid 2>/dev/null; ps -ef | grep '[i]cm-agent'; tail -3 " + AGENT_DIR + "/agent.log 2>/dev/null")); return;
             case "status": System.out.print(rpc("grep ' / ' /proc/mounts; ps -ef | grep '[E]Cluster'")); return;
+            case "startup-sh": System.out.print(rpc("ls -la /root/app; echo ---HMI; ls -la /app/hmi | head -30; echo ---SCRIPTS; ls -la /root/app/*.sh /app/hmi/*.sh 2>/dev/null")); return;
+            case "startup": System.out.print(rpc("p=$(pidof ECluster); echo PID=$p; tr '\\0' ' ' < /proc/$p/cmdline; echo; grep PPid /proc/$p/status; ls -l /proc/$p/exe; echo ---LIBS; ls -l /lib/libstdc++.so* /usr/lib/libstdc++.so* /lib/ld-linux.so.3 2>/dev/null; echo ---LAUNCH; grep -rIn 'ECluster' /etc/rc.d /app/hmi/bin/*.sh /app/hmi/*.sh 2>/dev/null | head -20")); return;
+            case "cards": System.out.print(rpc("ls -l /data/icm-card-candidate-v*.kzb /data/icm-card-original.kzb 2>&1; echo ---ACTIVE; ls -l /app/hmi/bin/card.kzb; echo ---SHA; busybox sha256sum /app/hmi/bin/card.kzb 2>/dev/null || echo NO_SHA256SUM")); return;
             case "diagnose": System.out.print(rpc("fuser -vm / 2>&1; ls -l /app/hmi/bin/card.kzb*; grep -i -E 'remount|ext4' /data/Log/log0/kernel.txt | tail -20")); return;
             case "logs": System.out.print(rpc("grep -i -E 'KZB|Kanzi|card|exception|error|failed|crash' /data/Log/log0/main.txt | tail -60")); return;
             case "log-signals": System.out.print(rpc("grep -n -i -E 'UNHEALTHY|SIGSEGV|SIGABRT|segfault|abort|assert|fatal|backtrace|core dump|watchdog' /data/Log/log0/main.txt | tail -120")); return;
             case "log-kmsg": System.out.print(rpc("tail -150 /data/Log/log0/kernel.txt 2>/dev/null")); return;
             case "log-window": System.out.print(rpc("tail -120 /data/Log/log0/main.txt")); return;
+            case "log-grep": System.out.print(rpc("tail -30000 /data/Log/log0/main.txt | grep -n -E '" + safePattern(args.length > 1 ? args[1] : "") + "' | tail -200")); return;
+            case "log-count": System.out.print(rpc("wc -l /data/Log/log0/main.txt; tail -" + (args.length > 1 ? Integer.parseInt(args[1]) : 40) + " /data/Log/log0/main.txt")); return;
             case "agent-probe": agentProbe(); return;
             case "agent-probe2": System.out.print(rpc("for a in wget printf date awk free uptime; do busybox 2>/dev/null | tr ' ' '\\n' | grep -qx $a && printf '%s,' $a; done; echo; touch /data/.w && echo data-ok && rm -f /data/.w; touch /tmp/.w && echo tmp-ok && rm -f /tmp/.w")); return;
             case "devices": System.out.print(rpc("ls -l /dev/fb* /dev/graphics/* /dev/dri/* 2>&1; echo ---FDS; p=$(pidof ECluster); echo PID:$p; ls -l /proc/$p/fd 2>/dev/null | grep -E 'fb|dri|graphics|display|video|shm'; echo ---MAPS; grep -E 'fb|drm|mali|kgsl|display' /proc/$p/maps 2>/dev/null | head -20")); return;
@@ -133,9 +176,18 @@ public final class IcmCardDeploy {
             case "activate-candidate-v14": System.out.print(rpc("cp " + CANDIDATE_V14 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V14")); return;
             case "activate-candidate-v15": System.out.print(rpc("cp " + CANDIDATE_V15 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V15")); return;
             case "activate-candidate-v16": System.out.print(rpc("cp " + CANDIDATE_V16 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V16")); return;
+            case "activate-candidate-v17": System.out.print(rpc("cp " + CANDIDATE_V17 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V17")); return;
+            case "activate-candidate-v18": System.out.print(rpc("cp " + CANDIDATE_V18 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V18")); return;
+            case "activate-candidate-v19": System.out.print(rpc("cp " + CANDIDATE_V19 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V19")); return;
             case "restore-original": System.out.print(rpc("cp " + ORIGINAL + " " + ACTIVE + ".restore && chown 0:0 " + ACTIVE + ".restore && chmod 644 " + ACTIVE + ".restore && sync && mv -f " + ACTIVE + ".restore " + ACTIVE + " && sync && echo ACTIVE_ORIGINAL")); return;
             default: throw new IllegalArgumentException("operation is not allowlisted");
         }
+    }
+
+    /** Restrict a grep pattern to a shell-safe alphabet (no quotes, '$', ';'). */
+    private static String safePattern(String pattern) {
+        if (!pattern.matches("[A-Za-z0-9 _.,:|=+()\\[\\]^*?/-]*")) throw new IllegalArgumentException("pattern not allowlisted");
+        return pattern;
     }
 
 
@@ -159,7 +211,7 @@ public final class IcmCardDeploy {
         }
         if (stride > 0 && vy > 0 && bpp > 0) size = stride * vy * (bpp / 8);
         if (size <= 0 || size > 16L * 1024 * 1024) {
-            String probe = rpc("awk '/\\/dev\\/fb0/ {print $1}' /proc/$(pidof ECluster)/maps | head -1");
+            String probe = rpc("awk '/\\/dev\\/fb0/ {print $1}' /proc/$(pidof ECluster.real || pidof ECluster)/maps | head -1");
             if (!probe.trim().isEmpty()) {
                 String[] range = probe.trim().split("-");
                 if (range.length == 2) {

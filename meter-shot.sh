@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 OUT="${1:-build/meter-shot-$(date +%H%M%S).png}"
-JAR=/data/local/tmp/icm-card-deploy.jar
+JAR=/data/local/tmp/icm-card-deploy2.jar
 DEV=""
 for CAND in "localhost:15555" "10.91.112.36:5555"; do
   adb devices | grep -q "$CAND.*device" || { (adb connect "$CAND" >/dev/null 2>&1 &) ; sleep 2; }

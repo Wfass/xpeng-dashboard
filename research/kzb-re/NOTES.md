@@ -224,3 +224,138 @@ v15 计划(修正版):克隆整个 `Name` 组(0x810..0x9ec,476B)作为 Text 的�
 2. 克隆任意「组」并改绑/改字号/改几何:见 `make_text_lyrics_card_v15.py`(断言属性 id+原值,插入后重新解析校验)。
 3. 新增/改文字行、隐藏节点、改画刷/遮罩 URL(同长度或变长度均可,容器重建已验证)。
 4. 仪表截图 `./meter-shot.sh`(1920×720,走 /dev/fb0),上车即可目检。
+
+## 进展 7(2026-11-20):导航通道字段映射 + DataLayer 声明 → v17 候选
+
+### 导航报文的真实字段映射(反汇编确认)
+
+`_HandleOnIcmSendNavMsgChanged`(0xd20cc)= malloc(len+1) + memcpy + NUL + **cJSON_Parse(从 byte 0)**;
+失败走 `KanziLog::logE("Fail to parse navi cjson")`(错误级,必进 main.txt)。解析成功依次调
+`GetNaviData / GetManeuverData / GetLaneData / GetCameraData / GetLocInfoData / GetMsgTypeData`,
+六个函数都以 **cJSON 根对象** 为参数:
+
+- `GetNaviData` 在根上取 `"navi"`;取不到就**静默返回**(无日志)。之后所有字段都在 navi 对象内。
+- `GetManeuverData` 取根上 `"maneuver"`,`GetLaneData` `"lane"`,`GetCameraData` `"camera"`(及
+  `"intervalCamera"`),`GetLocInfoData` `"locInfo"`,`GetMsgTypeData` `"msgType"`。
+- 缺字段时:logW(`"no <field>!"`,警告级,必进日志)+ 造默认值 + `cJSON_AddItemToObject` 回填,
+  然后继续解析。**所以发一个只有部分字段的 navi 报文,仪表日志一定会出现 "no …!"**
+  (v16 当时发的是全字段报文,成功的字段只打 logD 调试级,可能被过滤——"日志无痕迹"不能证明未投递)。
+- `GetNaviData` 末尾 `_SendNaviData(栈上结构体)` → `KanziCard::refreshNavigationToast`:
+
+| DataLayer 通道 | 属性 id | JSON 字段 | 备注 |
+|---|---|---|---|
+| Card.Navigation.Distance | 178 | `navi.segmentRemainDistDisplay` | 原样字符串 |
+| Card.Navigation.DistanceUnits | 179 | `navi.segmentRemainDistUnitDisplay` | 0→"米",非 0→"公里"(不是字符串) |
+| Card.Navigation.Moves | 180 | 无 | 固定 "进入" |
+| Card.Navigation.RoadName | 181 | `navi.nextRouteName` | 原样字符串 |
+
+`refreshNavigationToast` 只在字符串**非空**时 `ModelData::addValue("Card.Navigation.*")`,随后 `updateKanzi`。
+
+### v16 第 3/4 行不显示的根因:DataLayer 缺声明
+
+`Card_Music/DataLayer`(0xd39)的绑定块:
+
+```
+bind117 <- ('##Template',117)   bind146 <- ('##Template',146)
+bind53  <- []   bind269 <- []   bind270 <- []   bind280 <- []   bind271 <- []   bind272 <- []
+```
+
+空 `n1` 的记录是**本地属性 ← 具名数据源通道**的声明,通道名在 n2 字符串里:
+`53 → "Card.Music.BarValue"`、`269 → "Card.Music.String1"`、`270 → "Card.Music.String2"`、
+`271 → "Card.Music.PlayState"`、`272 → "Card.Music.IsBarShow"`、`280 → "Card.Music.SoundState"`。
+`addValue` 只能填**已声明**的本地属性。v16 把克隆组绑到 `../../DataLayer`.178/181,但 DataLayer
+没有这两条声明 → 值永远到不了行上,显示的是文字块默认占位。
+
+声明记录 76 字节:`[target u32][0][1][2][n1=0][n2=1][通道名字符串索引][n3=0][n4=1][0][9×u32]`,
+其中第 5 个 u32 为 400。字符串字典里已有 `"Card.Navigation.Distance"`(377)、
+`"Card.Navigation.RoadName"`(380)(导航卡复用),无需扩字典。
+
+### v17(已生成,结构校验通过,待实车)
+
+`patches/make_text_lyrics_card_v17.py` → `card.text-lyrics.v17.kzb`
+(SHA-256 `c419deae0e8166cec0db8c63c882818e6dddf094ff2a32f0f8482d53ab8c0c6d`)。
+在 v16 基础上:DataLayer 绑定数 8→10,追加 `178 ← Card.Navigation.Distance`、
+`181 ← Card.Navigation.RoadName`(克隆 269 的 76B 记录,只改 target 与通道索引);
+克隆行保持不变(3 行 26px/ty=415 绑 178,4 行 22px/height=150/ty=470 绑 181)。
+重新解析 prefab 到 EOF(5253 字节),两条声明 n1 为空、n2 为对应通道名。
+
+### 投递验证方法(车回线即做)
+
+1. `research/NavProbe.java`(build/navprobe/nav-probe.jar):走 worker 同款
+   `xp_shared_memory.queueMemoryBuffer(0x21701601, raw json)`;模式 `bad`/`bad-prefix`/`min`/`full`。
+   注意 `XpVehicleService.setNavigationInfo` 最终走 `CarPropertyService.setProperty`,要求
+   **system uid/平台签名**,shell 调用会被拒——探针必须走共享内存。
+2. 先发 `bad`(坏 JSON):仪表日志出现 `Fail to parse navi cjson` ⇒ 投递 OK。
+   若无,再发 `bad-prefix`(4B 长度前缀)排除传输层前缀假设。
+3. 投递 OK 后发 `min`(只带 nextRouteName+segmentRemainDistDisplay),仪表日志应出现一串
+   `no isShowExitInfo!/no exitInfo!/…`(logW),证明 GetNaviData 真的跑了。
+4. 然后激活 v17 + worker 导航补丁,四行中的 3/4 行应显示歌词。
+
+### v17 实车验证(2026-11-20 17:18-17:20)
+
+- 共享内存 `queueMemoryBuffer(0x21701601, raw json)` **投递成功**:坏 JSON 在仪表日志产生
+  `_HandleOnIcmSendNavMsgChanged: Fail to parse navi cjson`(17:16:51);缺字段报文产生
+  17:17:04 的一串 `no …!` logW,而我们提供的 `nextRouteName`/`segmentRemainDistDisplay`
+  没有告警 → `GetNaviData` 与 `addValue` 都执行了。
+- v17 激活(card SHA `c419deae…`,ECluster PID 1148 稳定,根分区 ro)后四行实车显示:
+  1 行大字 44px、2 行 30px、3 行 26px(nav Distance)、4 行 22px 多行(nav RoadName),
+  歌词随播放推进正常换行。导航卡与歌词卡同时可见。
+- worker 的 nav 报文补 `msgType:0` 后,`no msgType!` 1Hz 级警告消失(只需重启 worker,无需重启仪表)。
+- 已知副作用(未处理):隐藏封面后,原生播放/暂停图标 `Image(0x4f2)` 会浮在歌词第 2 行附近;
+  真实导航进行时,我们写入的 Distance/RoadName 会与导航导引文本抢占同一组通道。
+
+### v18 样式修正(2026-11-20 17:25 实车通过)
+
+v17 截图暴露的三个纯样式问题及修法:
+
+1. **克隆组宽度**:v17 克隆 `Name`(宽 462、tx 由 130 改 30)但没改组宽;文字块 263=2 在组内居中,
+   组宽 462 + 文字宽 540 → 文字中心 261,而 1/2 行(组宽 620、文字 540)中心 340,差 79px。
+   v18 给克隆组补 `Width=620`。
+2. **层级**:v17 的 3/4 行克隆 `Name`(Xpeng-Bold,无 Opacity = 1.0),第 2 行是 `Singer`
+   (Xpeng-Medium,prop22=0.6) → 越远的行越亮。v18 改为克隆 `Singer`(组 470B),3/4 行统一
+   Medium + 0.6,只靠字号 30→26→22 递减。
+3. **原生播放图标**:`Image(0x4f2)`(`card_music_pause`,绑 PlayState)原本在封面位置,封面隐藏后
+   浮在歌词上。该节点工厂只有 SRT 属性;v18 在属性袋末尾插入 `[115][0]`(Node.Visible),
+   props count +1,重新解析验证。
+
+## 进展 8(2026-11-20):v19 专用歌词通道 + LD_PRELOAD 注入,全链路实车打通
+
+### 架构(取代导航通道借用方案)
+
+- **卡片**:`card.text-lyrics.v19.kzb`(SHA `0e81f705…`)——`/$strings` 追加 `Card.Lyrics.Row1..4`,
+  DataLayer 增加四条 76B 声明(178..181),四行(含克隆)全部改绑这四条。音乐/导航文字通道零占用。
+- **card.xml 才是属性表的唯一入口**:`ClusterDataSource::loadXmlFile` 按
+  `/app/hmi/bin/xml/card.xml` 建可写属性,`addValue` 对未声明键静默丢弃。**首测四行全显示占位
+  `Text` 的根因就是 card.xml 没有 `<Lyrics>` 段**——KZB DataLayer 声明只解决"卡片本地属性绑到哪个
+  通道名",通道在引擎侧必须存在于 XML。追加(remount-rw → sed 插 `</Card>` 前 → remount-ro),
+  备份 `/data/card.xml.orig`,op `cardxml-add-lyrics`/`cardxml-restore`/`cardxml-tail`。
+- **注入库**:`inject/liblyrics_inject.c`(ARM32, -nostdlib, 纯 svc;version script 只导出
+  clock_gettime/gettimeofday/usleep/nanosleep/write@GLIBC_2.4)。ECluster 的 PLT 对这四个符号各
+  1 条 `.rel.plt` 重定位 → LD_PRELOAD 可截。wrapper 脚本 `/app/hmi/bin/ECluster`:
+  `LD_PRELOAD=/data/liblyrics_inject.so exec /app/hmi/bin/ECluster.real "$@"`(原文件备份 .real)。
+  库内 200ms 轮询 `/tmp/lyrics-live.txt`(`\x1e` 分 4 行),FNV 哈希去重,变化时调
+  `ModelData::addValue`(0x5734a0, `addValue(this, const string& key, const char* utf8, int len)`
+  ——反汇编确认 r2=指针、r3=长度,见 music handler `mov r2,r4; mov r3,#0` 传参风格)
+  + `KanziCard::updateKanzi`(0x0d96a0)。自检链全部走通:library loaded → clock hook active →
+  exe ok → lines pushed。
+- **worker v19**:`MusicLyrics.lyricsPush()` 复用仪表管理 RPC(:30510, base64+mv 原子写
+  /tmp/lyrics-live.txt);同时音乐消息 song/artist 回归真实曲名/歌手(原生音乐卡复用不受歌词影响)。
+  `research/LyricsSet.java`(build/probe/lyrics-set.jar)可手动写四行调试。
+
+### 实车结论(18:41-18:43)
+
+- LyricsSet 四行中文全部按字号级联(44/30/26/22 + Medium0.6)正确渲染,4 行多行自动折行。
+- worker 上线后《全是爱》实时推进正常;注入 pushed;PID 稳定;根分区 ro。
+- **遗留:待机/播放时 ▶ 图标浮在第 2 行旁**。v18/v19 的 `Image` 节点 `Visible=0` 静态值会被
+  `MusicStateManager` 状态表覆盖:`/State Managers/MusicStateManager` 里 `Image/Image` 目标带
+  Visible 写入(propbind 0x73=LaneTollGate 是状态比较键的假象,真正的 property 目标名才是关键)。
+  候选修法:(a) worker 音乐消息 `status` 恒 0(暂停)让状态机停在不显示分支——v18 前播放图标跟
+  PlayState 走,暂停纹理其实是 pause 图但 Visible 由状态定;(b) 注入库 PLT GOT 改写,吞
+  `Card.Music.PlayState` 的 addValue;(c) 改 MusicStateManager 删 `Image/Image` 那条目标。先 (a) 零风险。
+
+### 工具/OP 清单(本轮新增,均在 IcmCardDeploy)
+
+`inject-maps`/`inject-full`(maps+日志)、`cardxml`/`cardxml-music`/`cardxml-add-lyrics`/
+`cardxml-tail`/`cardxml-restore`、`activate-candidate-v19`、`stage-inject(-t)`、
+`install-wrapper`/`restore-wrapper`/`wrapper-status`/`rm-inject`;deploy jar 现为
+`build/deploy2/icm-card-deploy2.jar`(meter-shot.sh 已切换)。

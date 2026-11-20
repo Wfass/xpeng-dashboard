@@ -6,6 +6,7 @@ import java.util.*;
 import android.graphics.*;
 import android.text.*;
 import java.io.*;
+import java.net.*;
 import org.json.*;
 import java.nio.*;
 import java.nio.charset.StandardCharsets;
@@ -59,6 +60,46 @@ public class MusicLyrics {
       ClusterLyrics.call(shm,"queueMemoryBuffer",new Class[]{int.class,ParcelFileDescriptor.class,int.class},0x21701601,fd,json.length);
     }
   }
+  // ---- v19 dedicated lyric channel: write /tmp/lyrics-live.txt on the meter ----
+  // The meter-side liblyrics_inject.so polls this file and pushes the rows into
+  // Kanzi's ModelData as Card.Lyrics.Row1..4. Rows are separated by 0x1e so the
+  // last row can contain newlines. This uses the existing meter management RPC
+  // (the same one used to stage card.kzb); no ICM property or shared memory.
+  static final String METER_HOST="172.20.1.40";
+  static final String CDU_SOURCE="172.20.1.45";
+  static final int METER_PORT=30510;
+  static int rpcSession=(int)(System.currentTimeMillis()&0xffff);
+  static long lastPushError;
+  static void lyricsPush(String row1,String row2,String row3,String row4){
+    try{
+      String text=row1+"\u001e"+row2+"\u001e"+row3+"\u001e"+row4;
+      String b64=android.util.Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
+      meterRpc("printf '%s' '"+b64+"' | base64 -d > /tmp/lyrics-live.txt.tmp && mv /tmp/lyrics-live.txt.tmp /tmp/lyrics-live.txt");
+    }catch(Exception e){
+      long now=System.currentTimeMillis();
+      if(now-lastPushError>10000){lastPushError=now;System.out.println("LYRICS_PUSH_FAIL "+e);}
+    }
+  }
+  static void meterRpc(String command)throws Exception{
+    int id=(++rpcSession)&0xffff;
+    ByteArrayOutputStream payload=new ByteArrayOutputStream(),header=new ByteArrayOutputStream();
+    header.write(8);varint(header,0x7e710000L+id);field(payload,1,header.toByteArray());
+    field(payload,2,"shell".getBytes(StandardCharsets.UTF_8));field(payload,2,command.getBytes(StandardCharsets.UTF_8));
+    try(Socket socket=new Socket()){
+      socket.bind(new InetSocketAddress(CDU_SOURCE,0));
+      socket.connect(new InetSocketAddress(METER_HOST,METER_PORT),1500);
+      socket.setSoTimeout(3000);
+      DataOutputStream out=new DataOutputStream(socket.getOutputStream());
+      out.writeShort(0x101);out.writeShort(0x211);out.writeInt(8+payload.size());out.writeShort(0x7e71);out.writeShort(id);out.write(new byte[]{1,0,0,0});payload.writeTo(out);out.flush();
+      DataInputStream in=new DataInputStream(socket.getInputStream());
+      int service=in.readUnsignedShort(),method=in.readUnsignedShort(),size=in.readInt();
+      int client=in.readUnsignedShort(),responseId=in.readUnsignedShort();
+      in.readUnsignedByte();in.readUnsignedByte();in.readUnsignedByte();in.readUnsignedByte();
+      if(size>8){byte[] body=new byte[size-8];in.readFully(body);}
+    }
+  }
+  static void field(OutputStream out,int number,byte[] value)throws IOException{varint(out,number*8L+2);varint(out,value.length);out.write(value);}
+  static void varint(OutputStream out,long value)throws IOException{while(value>127){out.write(((int)value&127)|128);value>>>=7;}out.write((int)value);}
   static byte[] album(MediaMetadata md)throws Exception{
     Bitmap b=md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
     if(b==null)return new byte[0];ByteArrayOutputStream out=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.PNG,100,out);return out.toByteArray();
@@ -195,37 +236,31 @@ public class MusicLyrics {
       String line="";int index=-1;
       for(int i=0;i<lines.size();i++)if(lines.get(i).time<=position){index=i;line=lines.get(i).text;}else break;
       Style style=Style.load();
-      String song;String subtitle;
+      String song;String subtitle;String row1="",row2="",row3="",row4="";
       if(style.renderMode==0){
-        // Native text lyrics card, three lines total: the large row carries only
-        // the current line; the small row carries the next two lines as two
-        // paragraphs so the whole reading flow fits without a large empty gap.
-        // A timed blank LRC row (or the moment just before a new line) must not
-        // blank the large row: keep showing the last real line instead of a
-        // placeholder so the text does not disappear and reappear on switch.
+        // v19 dedicated channels: four rows, each pushed to the meter as a
+        // separate Card.Lyrics.* channel. A timed blank LRC row must not blank
+        // the large row, so keep the last real line.
         String current=line.trim();
         if(current.isEmpty())current=lyricLine(lines,index);
         if(current.isEmpty())current=lines.isEmpty()?"暂无歌词":"♪";
         List<String> ahead=lyricAhead(lines,index,AHEAD_LINES);
-        String next=ahead.size()>0?ahead.get(0):"";
-        String afterNext=ahead.size()>1?ahead.get(1):"";
-        song=current;
-        if(style.pairPrevious){
-          // Optional: small row reads the previous line plus the next line.
-          String previous=lyricLine(lines,index-1);
-          StringBuilder pair=new StringBuilder(previous);
-          if(!previous.isEmpty()&&!next.isEmpty())pair.append('\n');
-          pair.append(next);
-          subtitle=pair.toString();
-        }else{
-          StringBuilder look=new StringBuilder(next);
-          for(int i=1;i<ahead.size();i++)look.append('\n').append(ahead.get(i));
-          subtitle=look.toString();
+        row1=current;
+        row2=ahead.size()>0?ahead.get(0):"";
+        row3=ahead.size()>1?ahead.get(1):"";
+        StringBuilder rest=new StringBuilder();
+        for(int i=2;i<ahead.size();i++){
+          if(rest.length()>0)rest.append('\n');
+          rest.append(ahead.get(i));
         }
+        row4=rest.toString();
+        // The native music card keeps the real track info now that the lyrics
+        // card no longer binds Music.String1/2.
+        song=title;subtitle=artist;
       }else{
         song=title;subtitle=artist;
       }
-      String key=title+"|"+song+"|"+subtitle+"|"+playing+"|"+style.renderMode+"|"+style.pairPrevious;
+      String key=title+"|"+song+"|"+subtitle+"|"+playing+"|"+style.renderMode+"|"+row1+"|"+row2+"|"+row3+"|"+row4;
       long now=SystemClock.elapsedRealtime();
       long keepalive=style.renderMode==0?5000:1000;
       if(restore||!key.equals(lastKey)||now-sentAt>=keepalive){
@@ -235,7 +270,9 @@ public class MusicLyrics {
         if(restore)image=album(md);
         else if(style.renderMode==0)image=new byte[0];
         else image=render(context,title,artist,lines,index,style.visibleRows);
-        send(shm,message,image);lastKey=key;sentAt=now;count++;
+        send(shm,message,image);
+        if(!restore&&style.renderMode==0)lyricsPush(row1,row2,row3,row4);
+        lastKey=key;sentAt=now;count++;
         if(count==1||count%15==0||restore)System.out.println("MUSIC_SUBMITTED count="+count+" lineIndex="+index+" positionMs="+position+" restore="+restore+" renderMode="+style.renderMode+" imageBytes="+image.length);
       }
       if(restore)return;Thread.sleep(250);

@@ -1,0 +1,10 @@
+GLIBC_2.4 {
+  global:
+    clock_gettime;
+    gettimeofday;
+    usleep;
+    nanosleep;
+    write;
+  local:
+    *;
+};

@@ -1,6 +1,75 @@
 # 仪表歌词卡片
 
-## 待部署：v14（克隆文字框隔离实验：验证 Kanzi 能否加载克隆节点）
+## 当前部署：v19（专用歌词通道 + 仪表注入，实车通过 2026-11-20 18:43）
+
+v17/v18 借用导航文字通道，歌词要伪装成导航报文投递，且真实导航时会被导引文本抢占。v19 改为
+**四条专用通道 + 仪表进程内注入**，运行时不碰 ICM 属性、共享内存与导航通道：
+
+- **KZB**（`make_text_lyrics_card_v19.py`，SHA-256 `0e81f705…5383`）：`/$strings` 追加
+  `Card.Lyrics.Row1..Row4`；DataLayer 声明 178←Row1、179←Row2、180←Row3、181←Row4（克隆 269 记录）；
+  四行绑定改指这四条（1 行 Name/Bold44、2 行 Singer/Medium30、3/4 行克隆 26/22px，版式同 v18）。
+- **仪表 card.xml**（根分区）：`<Lyrics><Row1..Row4 type="string">` 声明必须追加到
+  `/app/hmi/bin/xml/card.xml`——`ClusterDataSource` 按 XML 建属性表，`addValue` 只认已声明键。
+  已备份 `/data/card.xml.orig`；`IcmCardDeploy cardxml-add-lyrics`（含 remount-rw/ro）与
+  `cardxml-restore` 两个 op。**这一步缺失是 v19 首测显示占位 `Text` 的根因**。
+- **注入库** `inject/liblyrics_inject.c` → `/data/liblyrics_inject.so`（LD_PRELOAD，ARM32，
+  -nostdlib 纯 syscall）：hook clock_gettime 等，每 200ms 读 `/tmp/lyrics-live.txt`
+  （`\x1e` 分行），哈希变化才调用 ECluster 自身的 `ModelData::addValue`(0x5734a0) +
+  `KanziCard::updateKanzi`(0x0d96a0) 推四行。wrapper `/app/hmi/bin/ECluster`（原二进制备份为
+  `ECluster.real`）。`install-wrapper`/`restore-wrapper`/`wrapper-status`/`inject-full` 等 op 在
+  `IcmCardDeploy`；日志 `/tmp/lyrics-inject.log`，自检链：library loaded → clock hook active →
+  exe ok → lines pushed。
+- **worker v19**（`src/MusicLyrics.java`，`build/cluster-lyrics.jar`）：renderMode=0 时把
+  当前句+后三句经仪表管理 RPC(:30510) 写 `/tmp/lyrics-live.txt`（base64 + mv 原子替换）；
+  音乐消息 song/artist 恢复真实曲名曲人（原生音乐卡不再被歌词占用）。
+  调试工具 `research/LyricsSet.java` → `/data/local/tmp/lyrics-set.jar`（手动写四行）。
+
+实车验证（18:41-18:43）：`LyricsSet 第一行大字…` 四行按各自字号/透明度渲染；v19 worker 上线后
+《全是爱》歌词随播放推进，四行级联正常；注入日志 2 次 lines pushed；ECluster PID 稳定、根分区 ro。
+
+遗留：待机/播放时原生 ▶ 图标（`Image/Image` 节点）浮在第 2 行——v18 的 `Node.Visible=0` 被
+`MusicStateManager` 的状态写入覆盖（state 里 `Image/Image` 目标写 Visible）。可选修法：worker 的
+音乐消息把 `status` 恒置暂停、音乐消息 `IsBarShow/PlayState` 走默认，或在 inject 库里把
+`Card.Music.PlayState` 的 addValue 吞掉（PLT GOT 改写）。
+
+## 历史：v18（样式统一 + 水平居中 + 隐藏播放图标，实车通过 2026-11-20 17:25）
+
+v17 功能已通，但截图暴露三处观感问题，v18 只做样式修正、不动通道：
+
+1. **3/4 行左偏**：克隆组宽仍是 462，而 1/2 行在 v13 已加宽到 620；文字块是组内居中（263=2），
+   所以 3/4 行整体左移约 80px。v18 给每个克隆组补 `Width=620`（tx=30），四行共用 x=340 中轴。
+2. **层级反了**：v17 的 3/4 行克隆 `Name`（Xpeng-Bold、不透明度 1.0），比第 2 行（Singer、Medium、
+   0.6）更亮更重。v18 改为克隆 `Singer`（470B），3/4 行 = Medium + 0.6，只靠字号 30→26→22 递减。
+3. **播放图标浮层**：原生 `Image(0x4f2)`（`card_music_pause`）藏在封面位置，现在浮在第 2 行旁边。
+   v18 给该节点追加 `Node.Visible(115)=0`（属性袋末尾插入 8B 记录并 +1 计数）。
+
+版式：1 行 Name/Bold/44px/1.0；2 行 Singer/Medium/30px/0.6；3 行 26px/0.6（nav Distance）；
+4 行 22px/0.6 多行（nav RoadName）。生成器 `make_text_lyrics_card_v18.py` /
+`card.text-lyrics.v18.kzb`：SHA-256 `9f959c5f85086d5a64e9a0a2cfeaa58f7c9812332fec10adc364a8f9d06020ed`，
+prefab 5249 字节，重新解析消费完。实车截图 `build/meter-v18-a.png`：四行同轴居中、无播放图标、
+ECluster PID 1149 稳定。
+
+## 历史：v17（四行级联 + 导航通道声明，实车通过 2026-11-20 17:18）
+
+v16 实车四行都渲染、字号各自生效，但第 3/4 行显示占位 `Text`。根因已定位在 **DataLayer 声明**：
+`Card_Music/DataLayer` 只声明了 `269←"Card.Music.String1"`、`270←"Card.Music.String2"` 等音乐通道，
+v16 克隆行绑定的 `DataLayer.178/181` 没有声明，`addValue("Card.Navigation.*")` 的值到不了行上。
+v17 在 DataLayer 绑定块追加两条 76B 声明（克隆 269 记录，只改 target 与通道名字符串索引）：
+
+- `178 ← "Card.Navigation.Distance"` ← `navi.segmentRemainDistDisplay`
+- `181 ← "Card.Navigation.RoadName"` ← `navi.nextRouteName`
+
+生成器 `make_text_lyrics_card_v17.py` / `card.text-lyrics.v17.kzb`：SHA-256
+`c419deae0e8166cec0db8c63c882818e6dddf094ff2a32f0f8482d53ab8c0c6d`，prefab 5253 字节，
+重新解析恰好消费完。版式同 v16：1 大字 44 + 3 小字 30/26/22。
+
+**实车验证（17:18-17:20）**：`research/NavProbe.java` 发坏 JSON → 仪表 `Fail to parse navi cjson`；
+发缺字段报文 → 一串 `no …!`（logW），证明共享内存 0x21701601 投递与 GetNaviData 解析都正常。
+v17 激活后四行全部显示且随播放推进：1 大字 44、2 行 30、3 行 26（nav Distance）、4 行 22（nav RoadName）。
+ECluster PID 稳定、无重启循环。worker 补丁 `worker-v17-cascade-nav.patch`（含 msgType，消除
+`no msgType!` 警告），jar `build/cluster-lyrics-v17.jar`。
+
+## 历史：v14（克隆文字框隔离实验：验证 Kanzi 能否加载克隆节点）
 
 v7（克隆 + 改绑导航通道）实车导致 ECluster 重启循环，复盘发现候选包的**容器重建与节点块边界都正确**（两个 412 字节克隆块干净落位，slot 4149→4598 与预期一致），所以崩溃只剩两个可能：克隆节点本身，或同一版首次发送的**不完整导航 JSON**。v14 把变量拆开：只克隆、不改绑。
 

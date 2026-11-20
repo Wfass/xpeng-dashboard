@@ -1,9 +1,9 @@
-// icm-agent: tiny meter->head-unit telemetry sender.
-// Static, no deps. Sends one JSON line every interval; exits on SIGTERM.
+// icm-agent: tiny meter->head-unit telemetry sender (static, no deps).
 package main
 
 import (
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/signal"
@@ -21,73 +21,71 @@ func readFile(p string) string {
 	return string(b)
 }
 
-func ecPid() (int, string) {
+func atoi(s string) int { v, _ := strconv.Atoi(s); return v }
+
+func ecPid() int {
 	d, err := os.ReadDir("/proc")
 	if err != nil {
-		return 0, ""
+		return 0
 	}
 	for _, e := range d {
-		if !e.IsDir() {
-			continue
-		}
-		if _, err := strconv.Atoi(e.Name()); err != nil {
-			continue
-		}
-		if strings.TrimSpace(readFile("/proc/"+e.Name()+"/comm")) == "ECluster" {
-			return mustAtoi(e.Name()), e.Name()
+		if e.IsDir() && atoi(e.Name()) > 0 {
+			if strings.TrimSpace(readFile("/proc/"+e.Name()+"/comm")) == "ECluster" {
+				return atoi(e.Name())
+			}
 		}
 	}
-	return 0, ""
+	return 0
 }
 
-func mustAtoi(s string) int { v, _ := strconv.Atoi(s); return v }
-
 func ecCpu(pid int) int64 {
-	// utime+stime in clock ticks
 	f := strings.Fields(readFile("/proc/" + strconv.Itoa(pid) + "/stat"))
 	if len(f) < 15 {
 		return -1
 	}
-	return int64(mustAtoi(f[13])) + int64(mustAtoi(f[14]))
+	return int64(atoi(f[13])) + int64(atoi(f[14]))
 }
 
+// memFreeKb prefers MemAvailable (kernel >= 3.14) and falls back to MemFree.
 func memFreeKb() int64 {
+	fallback := int64(-1)
 	for _, ln := range strings.Split(readFile("/proc/meminfo"), "\n") {
-		if strings.HasPrefix(ln, "MemAvailable:") {
-			return int64(mustAtoi(strings.Fields(ln)[1]))
+		f := strings.Fields(ln)
+		if len(f) < 2 {
+			continue
+		}
+		switch f[0] {
+		case "MemAvailable:":
+			return int64(atoi(f[1]))
+		case "MemFree:":
+			fallback = int64(atoi(f[1]))
 		}
 	}
-	return -1
+	return fallback
 }
 
-// luma samples /dev/fb0 with a sparse stride: mean of the green byte.
-func luma() int {
-	f, err := os.Open("/dev/fb0")
-	if err != nil {
+// luma mean-samples the framebuffer. /dev/fb0 is a char device where pread is
+// unreliable, so read it sequentially into a reused buffer instead.
+func luma(f *os.File, buf []byte) int {
+	if f == nil {
 		return -1
 	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil || st.Size() < 4096 {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return -1
 	}
-	buf := make([]byte, 2048)
-	const samples = 384
-	step := st.Size() / samples
-	var sum, n int64
-	for i := int64(0); i < samples; i++ {
-		if _, err := f.ReadAt(buf, i*step); err != nil {
-			break
-		}
-		for j := 1; j < len(buf); j += 4 {
-			sum += int64(buf[j])
-			n++
-		}
-	}
-	if n == 0 {
+	n, err := io.ReadFull(f, buf)
+	if err != nil && n == 0 {
 		return -1
 	}
-	return int(sum / n)
+	var sum, cnt int64
+	for i := 1; i < n; i += 4096 { // green byte of every 1024th pixel
+		sum += int64(buf[i])
+		cnt++
+	}
+	if cnt == 0 {
+		return -1
+	}
+	return int(sum / cnt)
 }
 
 func main() {
@@ -98,11 +96,14 @@ func main() {
 	addr := net.JoinHostPort(os.Args[1], os.Args[2])
 	interval := 2000
 	if len(os.Args) > 3 {
-		interval = mustAtoi(os.Args[3])
+		interval = atoi(os.Args[3])
 	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 	start := time.Now()
+	fb, _ := os.Open("/dev/fb0")
+	fbBuf := make([]byte, 5529600)
+	lumaVal, tick := -1, 0
 	var conn net.Conn
 	for {
 		select {
@@ -121,9 +122,13 @@ func main() {
 			}
 			conn = c
 		}
-		pid, _ := ecPid()
+		if tick%5 == 0 { // framebuffer read is the expensive part
+			lumaVal = luma(fb, fbBuf)
+		}
+		tick++
+		pid := ecPid()
 		line := fmt.Sprintf("{\"t\":%d,\"up\":%d,\"pid\":%d,\"cpu\":%d,\"memfree\":%d,\"luma\":%d}\n",
-			time.Now().Unix(), int64(time.Since(start).Seconds()), pid, ecCpu(pid), memFreeKb(), luma())
+			time.Now().Unix(), int64(time.Since(start).Seconds()), pid, ecCpu(pid), memFreeKb(), lumaVal)
 		conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
 		if _, err := conn.Write([]byte(line)); err != nil {
 			conn.Close()

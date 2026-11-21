@@ -1,6 +1,19 @@
 # 仪表歌词卡片
 
-## 当前部署：v23（专辑图背景 + 左对齐单行四行制，实车截图 2026-11-21 22:06）
+## 事故复盘 2026-11-21 深夜：v23 切歌压力导致仪表整机重启，已全面回退出厂态
+
+用 `research/MediaSkip.java`（CDU shell 身份驱动 `com.xiaopeng.musicradio` 的 MediaSession transportControls，可脚本化连切 N 首）做对照实验：
+
+1. **worker 关 + 出厂卡**：连切 6 首，仪表 ECluster PID 全程不变（25347）。logcat 里出厂通道自己推 `Music picLen=331776` 封面也没事——切歌本身无害。
+2. **worker 开 + v23**：ECluster 连续重启（25347→26099→26241→26359），第 4~5 次切歌时**仪表整机重启**（frpc 掉线 ~90 分钟才自恢复；仪表 uptime 归零。i.MX6 仅 752MB 无 swap、常年 740MB used——内存压力下的疑似 OOM/panic，非单纯进程级 watchdog）。
+3. **仪表重启后 v23 卡 + 注入库（worker 关）**：ECluster 每 ~15s 重启（boot loop）；换 **v19 卡同样 loop**——与卡内容版本无关。
+4. **去掉 LD_PRELOAD（wrapper 恢复纯 exec）**：立即稳定（PID 8766 保持 90s+ 不动）。
+
+未完成的隔离项：出厂卡+注入库（不改卡）未单独测；boot loop 真凶待定（注入库 vs 卡改动 vs 重启后环境）。下次迭代先补这个矩阵，并先把 worker/切歌压力与注入库的并发（addValue 时机）查清。
+
+**当前状态（安全港）**：`/app/hmi/bin/card.kzb`=出厂（sha1 a1de069f…）、`card.xml`=出厂（sha1 8e6c0f02…）、wrapper 无注入（原 wrapper 备份 `/data/ECluster.wrapper.bak`）、根分区只读、ECluster 稳定、中控 worker 已停。恢复注入链路：remount-rw 还原 LD_PRELOAD 行（或 `cp /data/ECluster.wrapper.bak /app/hmi/bin/ECluster`）→ 重启 ECluster → remount-ro。
+
+## 当前部署：v23（专辑图背景 + 左对齐单行四行制，实车截图 2026-11-21 22:06；深夜因上述事故已回退）
 
 v19 的四个专用歌词通道与注入链路保持不变；v21-v23 在卡片版式上迭代三轮：
 

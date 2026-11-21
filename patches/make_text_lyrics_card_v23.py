@@ -104,7 +104,7 @@ COVER_INNER = 'InImage'
 DEFAULT_PLATE = 'DefaltCover'
 COVER_GATE_PROP = 146  # DataLayer ImageState the factory gated the cover on
 
-FIRST_FONT_SIZE = (0x8DD, 40.0, 44.0)
+FIRST_FONT_SIZE = (0x8DD, 40.0, 34.0)
 SECOND_FONT_SIZE = (0xABB, 29.0, 30.0)
 FIRST_DEFAULT = (PROP_STRING1, 0x4B, "知否知否应是绿肥红瘦".encode("utf-8"))
 SECOND_DEFAULT = (PROP_STRING2, 0x71, "陈奕迅".encode("utf-8"))
@@ -146,8 +146,8 @@ CLONE_GROUP = "Singer"
 CLONE_SRC_PROP = PROP_STRING2
 CLONE_GROUP_SIZE = 470
 CLONE_ROWS = (
-    (PROP_LYRIC_3, 26.0, 70.0, 389.0, "row3-lyrics"),
-    (PROP_LYRIC_4, 22.0, 64.0, 474.0, "row4-lyrics"),
+    (PROP_LYRIC_3, 27.0, 70.0, 389.0, "row3-lyrics"),
+    (PROP_LYRIC_4, 24.0, 64.0, 474.0, "row4-lyrics"),
 )
 TEXT_WIDTH = 400.0
 GROUP_WIDTH = 470.0

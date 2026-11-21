@@ -3,7 +3,7 @@
   "source": "/Users/wayne/个人/xpeng/ClusterLyrics/research/icm-root/app/hmi/bin/card.kzb",
   "source_sha256": "a742743904465ba1932f4363ca034e385490132a758a7a29412616ed56920eac",
   "output": "/Users/wayne/个人/xpeng/ClusterLyrics/patches/card.text-lyrics.v23.kzb",
-  "output_sha256": "ab1e671fe33ff54f4d56ed2b1b83c47d1bc7678e50eab471a1892a593e7edc10",
+  "output_sha256": "24b79f5b6388bdeea6dbcf4ef99569a52c447334a66bf81f3b35ea47409a0a8a",
   "strategy": "v19 four-channel lyrics layout plus the factory cover layer restored as a 460-px, opacity-0.35 backdrop centred on the lyric block. The ImageState visibility gate on the inImage group is replaced by a static Visible=1; the worker's music message PNG (MusicTexture) drives the art. The factory circular mask/brush are kept.",
   "align": {
     "node_align": [
@@ -123,7 +123,7 @@
       {
         "label": "row3-lyrics",
         "source_property": 180,
-        "font_size": 26.0,
+        "font_size": 27.0,
         "height": 70.0,
         "ty": 389.0,
         "edits": [
@@ -165,7 +165,7 @@
             "offset": "0xcf",
             "pid": 78,
             "from": 29.0,
-            "to": 26.0
+            "to": 27.0
           },
           {
             "kind": "row3-lyrics-text-height",
@@ -200,7 +200,7 @@
       {
         "label": "row4-lyrics",
         "source_property": 181,
-        "font_size": 22.0,
+        "font_size": 24.0,
         "height": 64.0,
         "ty": 474.0,
         "edits": [
@@ -242,7 +242,7 @@
             "offset": "0xcf",
             "pid": 78,
             "from": 29.0,
-            "to": 22.0
+            "to": 24.0
           },
           {
             "kind": "row4-lyrics-text-height",
@@ -321,7 +321,7 @@
       "property": 78,
       "kind": "row1-fontsize",
       "from": 40.0,
-      "to": 44.0
+      "to": 34.0
     },
     {
       "offset": "0xabb",

@@ -1,0 +1,533 @@
+{
+  "status": "V21 CANDIDATE; ALBUM COVER AS LYRIC BACKDROP, PENDING LIVE CHECK",
+  "source": "/Users/wayne/个人/xpeng/ClusterLyrics/research/icm-root/app/hmi/bin/card.kzb",
+  "source_sha256": "a742743904465ba1932f4363ca034e385490132a758a7a29412616ed56920eac",
+  "output": "/Users/wayne/个人/xpeng/ClusterLyrics/patches/card.text-lyrics.v21.kzb",
+  "output_sha256": "bc7287a8d1ec58ec26170afe59782d4ee8421cc88578b23c2acdc7992abae806",
+  "strategy": "v19 four-channel lyrics layout plus the factory cover layer restored as a 460-px, opacity-0.35 backdrop centred on the lyric block. The ImageState visibility gate on the inImage group is replaced by a static Visible=1; the worker's music message PNG (MusicTexture) drives the art. The factory circular mask/brush are kept.",
+  "cover": {
+    "node": "inImage",
+    "size": 460.0,
+    "center": [
+      340.0,
+      380.0
+    ],
+    "opacity": 0.35,
+    "gate": "0x496",
+    "edits": [
+      {
+        "kind": "cover-height",
+        "offset": "0x3d4",
+        "pid": 21,
+        "from": 240.0,
+        "to": 460.0
+      },
+      {
+        "kind": "cover-width",
+        "offset": "0x3dc",
+        "pid": 80,
+        "from": 240.0,
+        "to": 460.0
+      },
+      {
+        "kind": "cover-transform",
+        "offset": "0x416",
+        "pid": 20,
+        "from": [
+          1.0,
+          1.0,
+          0.0,
+          235.0,
+          171.0
+        ],
+        "to": [
+          1.0,
+          1.0,
+          0.0,
+          340.0,
+          380.0
+        ]
+      },
+      {
+        "kind": "play-icon-transform",
+        "offset": "0x506",
+        "pid": 20,
+        "from": [
+          1.0,
+          1.0,
+          0.0,
+          235.0,
+          171.0
+        ],
+        "to": [
+          1.0,
+          1.0,
+          0.0,
+          340.0,
+          380.0
+        ]
+      },
+      {
+        "kind": "remove-cover-visibility-binding",
+        "offset": "0x496",
+        "removed": 84,
+        "inserted": 0
+      },
+      {
+        "kind": "cover-opacity",
+        "offset": "0x42a",
+        "removed": 0,
+        "inserted": 8
+      },
+      {
+        "kind": "cover-anchor",
+        "offset": "0x42a",
+        "removed": 0,
+        "inserted": 12
+      },
+      {
+        "kind": "cover-group-visible",
+        "offset": "0x392",
+        "removed": 0,
+        "inserted": 8
+      },
+      {
+        "kind": "remove-plate-visibility-binding",
+        "offset": "0x125",
+        "removed": 172,
+        "inserted": 0
+      },
+      {
+        "kind": "default-plate-hidden",
+        "offset": "0xf9",
+        "removed": 0,
+        "inserted": 8
+      }
+    ]
+  },
+  "clone": {
+    "rows": [
+      {
+        "label": "row3-lyrics",
+        "source_property": 180,
+        "font_size": 26.0,
+        "height": 55.0,
+        "ty": 415.0,
+        "edits": [
+          {
+            "kind": "row3-lyrics-group-height",
+            "offset": "0x14",
+            "pid": 21,
+            "from": 55.0,
+            "to": 55.0
+          },
+          {
+            "kind": "row3-lyrics-group-width",
+            "offset": "0x1c",
+            "pid": 80,
+            "from": 462.0,
+            "to": 620.0
+          },
+          {
+            "kind": "row3-lyrics-group-transform",
+            "offset": "0x24",
+            "pid": 20,
+            "from": [
+              1.0,
+              1.0,
+              0.0,
+              130.0,
+              537.0
+            ],
+            "to": [
+              1.0,
+              1.0,
+              0.0,
+              30.0,
+              415.0
+            ]
+          },
+          {
+            "kind": "row3-lyrics-font",
+            "offset": "0xcf",
+            "pid": 78,
+            "from": 29.0,
+            "to": 26.0
+          },
+          {
+            "kind": "row3-lyrics-text-height",
+            "offset": "0x54",
+            "pid": 21,
+            "from": 55.0,
+            "to": 55.0
+          },
+          {
+            "kind": "row3-lyrics-text-width",
+            "offset": "0xa7",
+            "pid": 80,
+            "from": 360.0,
+            "to": 540.0
+          },
+          {
+            "kind": "row3-lyrics-constrain",
+            "offset": "0xc7",
+            "pid": 274,
+            "from": 1,
+            "to": 0
+          },
+          {
+            "kind": "row3-lyrics-binding-source",
+            "offset": "0x192",
+            "pid": 180,
+            "from": 270,
+            "to": 180
+          }
+        ]
+      },
+      {
+        "label": "row4-lyrics",
+        "source_property": 181,
+        "font_size": 22.0,
+        "height": 150.0,
+        "ty": 470.0,
+        "edits": [
+          {
+            "kind": "row4-lyrics-group-height",
+            "offset": "0x14",
+            "pid": 21,
+            "from": 55.0,
+            "to": 150.0
+          },
+          {
+            "kind": "row4-lyrics-group-width",
+            "offset": "0x1c",
+            "pid": 80,
+            "from": 462.0,
+            "to": 620.0
+          },
+          {
+            "kind": "row4-lyrics-group-transform",
+            "offset": "0x24",
+            "pid": 20,
+            "from": [
+              1.0,
+              1.0,
+              0.0,
+              130.0,
+              537.0
+            ],
+            "to": [
+              1.0,
+              1.0,
+              0.0,
+              30.0,
+              470.0
+            ]
+          },
+          {
+            "kind": "row4-lyrics-font",
+            "offset": "0xcf",
+            "pid": 78,
+            "from": 29.0,
+            "to": 22.0
+          },
+          {
+            "kind": "row4-lyrics-text-height",
+            "offset": "0x54",
+            "pid": 21,
+            "from": 55.0,
+            "to": 150.0
+          },
+          {
+            "kind": "row4-lyrics-text-width",
+            "offset": "0xa7",
+            "pid": 80,
+            "from": 360.0,
+            "to": 540.0
+          },
+          {
+            "kind": "row4-lyrics-constrain",
+            "offset": "0xc7",
+            "pid": 274,
+            "from": 1,
+            "to": 0
+          },
+          {
+            "kind": "row4-lyrics-binding-source",
+            "offset": "0x192",
+            "pid": 181,
+            "from": 270,
+            "to": 181
+          }
+        ]
+      }
+    ],
+    "insert_at": "0xd2d",
+    "group_range": [
+      "0x9ec",
+      "0xbc2"
+    ],
+    "child_count": {
+      "from": 4,
+      "to": 6
+    }
+  },
+  "rebind": {
+    "rows": [
+      {
+        "row": "Name",
+        "offset": "0x9a8",
+        "from": 269,
+        "to": 178
+      },
+      {
+        "row": "Singer",
+        "offset": "0xb7e",
+        "from": 270,
+        "to": 179
+      }
+    ]
+  },
+  "prefab_edits": [
+    {
+      "offset": "0x22b",
+      "property": 21,
+      "kind": "album-node-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x23b",
+      "property": 80,
+      "kind": "album-node-hidden",
+      "from": 240.0,
+      "to": 1.0
+    },
+    {
+      "offset": "0x8dd",
+      "property": 78,
+      "kind": "row1-fontsize",
+      "from": 40.0,
+      "to": 44.0
+    },
+    {
+      "offset": "0xabb",
+      "property": 78,
+      "kind": "row2-fontsize",
+      "from": 29.0,
+      "to": 30.0
+    },
+    {
+      "offset": "0x4f",
+      "property": 269,
+      "kind": "default-string",
+      "from": "知否知否应是绿肥红瘦",
+      "to": "歌词卡片等待音乐播放"
+    },
+    {
+      "offset": "0x75",
+      "property": 270,
+      "kind": "default-string",
+      "from": "陈奕迅",
+      "to": "无歌词"
+    },
+    {
+      "offset": "0x62e",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        435.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        235.0,
+        300.0
+      ]
+    },
+    {
+      "offset": "0x840",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        470.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        30.0,
+        225.0
+      ]
+    },
+    {
+      "offset": "0xa1c",
+      "property": 20,
+      "kind": "bar-transform",
+      "from": [
+        1.0,
+        1.0,
+        0.0,
+        130.0,
+        537.0
+      ],
+      "to": [
+        1.0,
+        1.0,
+        0.0,
+        30.0,
+        355.0
+      ]
+    },
+    {
+      "offset": "0x82c",
+      "property": 80,
+      "kind": "row1-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0x8ad",
+      "property": 80,
+      "kind": "row1-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    },
+    {
+      "offset": "0xa08",
+      "property": 80,
+      "kind": "row2-node-width",
+      "from": 462.0,
+      "to": 620.0
+    },
+    {
+      "offset": "0xa93",
+      "property": 80,
+      "kind": "row2-textblock-width",
+      "from": 360.0,
+      "to": 540.0
+    },
+    {
+      "offset": "0x612",
+      "property": 21,
+      "kind": "bar-height",
+      "from": 8.0,
+      "to": 0.0
+    },
+    {
+      "offset": "0x6b5",
+      "property": 21,
+      "kind": "bar-bg-height",
+      "from": 8.0,
+      "to": 0.0
+    },
+    {
+      "offset": "0x824",
+      "property": 21,
+      "kind": "row1-height",
+      "from": 77.0,
+      "to": 130.0
+    },
+    {
+      "offset": "0x864",
+      "property": 21,
+      "kind": "row1-textblock-height",
+      "from": 77.0,
+      "to": 130.0
+    },
+    {
+      "offset": "0xa00",
+      "property": 21,
+      "kind": "row2-height",
+      "from": 55.0,
+      "to": 55.0
+    },
+    {
+      "offset": "0xa40",
+      "property": 21,
+      "kind": "row2-textblock-height",
+      "from": 55.0,
+      "to": 55.0
+    },
+    {
+      "offset": "0x8d5",
+      "property": 274,
+      "kind": "row1-constrain",
+      "from": 1,
+      "to": 0
+    },
+    {
+      "offset": "0xab3",
+      "property": 274,
+      "kind": "row2-constrain",
+      "from": 1,
+      "to": 0
+    }
+  ],
+  "datalayer": {
+    "insert_at": "0x1379",
+    "count_from": 8,
+    "count_to": 12,
+    "records": [
+      {
+        "kind": "datalayer-declaration",
+        "property": 178,
+        "channel": "Card.Lyrics.Row1",
+        "size": 76
+      },
+      {
+        "kind": "datalayer-declaration",
+        "property": 179,
+        "channel": "Card.Lyrics.Row2",
+        "size": 76
+      },
+      {
+        "kind": "datalayer-declaration",
+        "property": 180,
+        "channel": "Card.Lyrics.Row3",
+        "size": 76
+      },
+      {
+        "kind": "datalayer-declaration",
+        "property": 181,
+        "channel": "Card.Lyrics.Row4",
+        "size": 76
+      }
+    ],
+    "declarations": {
+      "178": "Card.Lyrics.Row1",
+      "179": "Card.Lyrics.Row2",
+      "180": "Card.Lyrics.Row3",
+      "181": "Card.Lyrics.Row4"
+    }
+  },
+  "play_icon": {
+    "node": "play/pause Image",
+    "insert_at": "0x51a",
+    "property": 115,
+    "value": 0,
+    "count_from": 1,
+    "count_to": 2
+  },
+  "lyric_channels": {
+    "178": "Card.Lyrics.Row1",
+    "179": "Card.Lyrics.Row2",
+    "180": "Card.Lyrics.Row3",
+    "181": "Card.Lyrics.Row4"
+  },
+  "unvalidated": [
+    "Kanzi accepts the appended Opacity(22) on an image node (fallback: dim the PNG worker-side)",
+    "the cover texture fed by MusicTexture renders without a live song (empty-texture behaviour of the static-visible group)",
+    "the deleted gate binding leaves no dangling state-manager target",
+    "opacity 0.35 keeps the four rows readable (tune per screenshot)"
+  ]
+}

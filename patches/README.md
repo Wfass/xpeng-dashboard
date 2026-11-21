@@ -1,6 +1,33 @@
 # 仪表歌词卡片
 
-## 当前部署：v19（专用歌词通道 + 仪表注入，实车通过 2026-11-20 18:43）
+## 当前部署：v23（专辑图背景 + 左对齐单行四行制，实车截图 2026-11-21 22:06）
+
+v19 的四个专用歌词通道与注入链路保持不变；v21-v23 在卡片版式上迭代三轮：
+
+- **v21**：把原厂封面层（`inImage/InImage`，内图绑定 `##Template.117`=MusicTexture）恢复为歌词背景——
+  尺寸 1.0→460px、去掉 `Visible←DataLayer.146`（ImageState）门控改静态可见、`DefaltCover` 底板钉死隐藏、
+  追加 Opacity(22)=0.35。**实车教训**：图片节点按 **srt=左上角** 渲染（vec2(123) 锚点与 Opacity(22)
+  属性都被引擎忽略），(340,380) 把封面挂到了卡片右下角。
+- **v22**：srt 改 (110,155)（卡片原点=屏幕 x1200、1:1），圆盘正中；Kanzi 不吃节点 Opacity、**也不吃
+  PNG 的 alpha 通道**（两次实测天空亮度 p50 221/231 不降），改为 worker 侧 ColorMatrix 把专辑 RGB×0.35
+  再发（实测 p50=77，深色底上等效 0.35 不透明度）。
+- **v23**（当前）：按用户反馈四点整改——
+  1. **切歌重启缓解**（worker）：专辑 PNG 只在切歌与每 6 个 keepalive 时随音乐消息发送（原来每 5s 都传
+     112KB 大图，i.MX6 纹理上传尖峰疑似触发 kanziMainThread 看门狗）；PNG 先缩到 ≤460px；lyricsPush 与
+     image 发送间隔 120ms；
+  2. **行距统一、每行一句**：四行文字中心 260/342/424/506（等距 82），worker 每通道只推一句 LRC（去掉
+     row4 多行堆叠）；
+  3. **不出封面**：文本块宽 400（盘宽 460 内），超长句最多折两行；
+  4. **左对齐**：文字块 `Node.HorizontalAlignment(263)` 与 `TextBlockConcept.TextHorizontalAlignment(277)`
+     一起 2→0（只改 263 时块动了字仍居中——**277 才是字形对齐**），文本左缘统一在卡片 x=150。
+  ▶ 播放徽标是状态驱动浮层（`Image/Image`，随状态显隐、静态 Visible=0 会被 MusicStateManager 覆盖）；
+  实测其中心=srt+(131,370)（v23-c 标定），已把 srt 挪到 (309,220) 停到圆盘右下空区。
+
+生成器 `make_text_lyrics_card_v23.py`（从工厂 KZB 全新重建，含 v19 全部声明）/
+`card.text-lyrics.v23.kzb`（SHA-256 `ab1e671f…edc10`）。回滚：`activate-candidate-v19` 或 `restore-original`。
+worker v23：`src/MusicLyrics.java`（缩图、压暗、单行、图片节流）。
+
+## 历史：v19（专用歌词通道 + 仪表注入，实车通过 2026-11-20 18:43）
 
 v17/v18 借用导航文字通道，歌词要伪装成导航报文投递，且真实导航时会被导引文本抢占。v19 改为
 **四条专用通道 + 仪表进程内注入**，运行时不碰 ICM 属性、共享内存与导航通道：

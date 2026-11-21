@@ -37,6 +37,9 @@ public final class IcmCardDeploy {
     private static final String CANDIDATE_V17 = "/data/icm-card-candidate-v17.kzb";
     private static final String CANDIDATE_V18 = "/data/icm-card-candidate-v18.kzb";
     private static final String CANDIDATE_V19 = "/data/icm-card-candidate-v19.kzb";
+    private static final String CANDIDATE_V21 = "/data/icm-card-candidate-v21.kzb";
+    private static final String CANDIDATE_V22 = "/data/icm-card-candidate-v22.kzb";
+    private static final String CANDIDATE_V23 = "/data/icm-card-candidate-v23.kzb";
     private static final String INJECT = "/data/liblyrics_inject.so";
     private static final String INJECT_T = "/data/liblyrics_inject-t.so";
     private static final String LOCAL_INJECT = "/data/local/tmp/liblyrics_inject.so";
@@ -62,6 +65,9 @@ public final class IcmCardDeploy {
     private static final String LOCAL_CANDIDATE_V17 = "/data/local/tmp/icm-card-candidate-v17.kzb";
     private static final String LOCAL_CANDIDATE_V18 = "/data/local/tmp/icm-card-candidate-v18.kzb";
     private static final String LOCAL_CANDIDATE_V19 = "/data/local/tmp/icm-card-candidate-v19.kzb";
+    private static final String LOCAL_CANDIDATE_V21 = "/data/local/tmp/icm-card-candidate-v21.kzb";
+    private static final String LOCAL_CANDIDATE_V22 = "/data/local/tmp/icm-card-candidate-v22.kzb";
+    private static final String LOCAL_CANDIDATE_V23 = "/data/local/tmp/icm-card-candidate-v23.kzb";
     private static final String AGENT = "/data/icm-agent/icm-agent";
     private static final String LOCAL_AGENT = "/data/local/tmp/icm-agent";
     private static final String AGENT_DIR = "/data/icm-agent";
@@ -94,6 +100,9 @@ public final class IcmCardDeploy {
             case "stage-candidate-v17": stage(LOCAL_CANDIDATE_V17, CANDIDATE_V17); return;
             case "stage-candidate-v18": stage(LOCAL_CANDIDATE_V18, CANDIDATE_V18); return;
             case "stage-candidate-v19": stage(LOCAL_CANDIDATE_V19, CANDIDATE_V19); return;
+            case "stage-candidate-v21": stage(LOCAL_CANDIDATE_V21, CANDIDATE_V21); return;
+            case "stage-candidate-v22": stage(LOCAL_CANDIDATE_V22, CANDIDATE_V22); return;
+            case "stage-candidate-v23": stage(LOCAL_CANDIDATE_V23, CANDIDATE_V23); return;
             case "stage-debug": System.out.print(rpc("df -h /data /tmp 2>&1; echo ---FILES; ls -l /data/icm-card-candidate-v19.kzb* 2>&1; echo ---DMESG; dmesg 2>/dev/null | tail -15")); return;
             case "lyrics-file": System.out.print(rpc("ls -l /tmp/lyrics-live.txt 2>&1; echo ---OD; od -An -c /tmp/lyrics-live.txt 2>/dev/null | head -8")); return;
             case "stage-inject": stage(LOCAL_INJECT, INJECT); return;
@@ -136,6 +145,7 @@ public final class IcmCardDeploy {
             case "dump-candidate-v17": dump(CANDIDATE_V17); return;
             case "dump-candidate-v18": dump(CANDIDATE_V18); return;
             case "dump-candidate-v19": dump(CANDIDATE_V19); return;
+            case "dump-candidate-v21": dump(CANDIDATE_V21); return;
             case "stage-agent": stage(LOCAL_AGENT, AGENT); return;
             case "agent-start": System.out.print(rpc("mkdir -p " + AGENT_DIR + " && chmod 755 " + AGENT + " && cd " + AGENT_DIR + " && (setsid ./icm-agent " + AGENT_HOST + " " + AGENT_PORT + " > agent.log 2>&1 < /dev/null & echo $! > agent.pid) ; sleep 2 ; cat agent.pid ; tail -2 agent.log 2>/dev/null")); return;
             case "agent-stop": System.out.print(rpc("p=$(cat " + AGENT_DIR + "/agent.pid 2>/dev/null); [ -n \"$p\" ] && kill $p; sleep 1; ps -ef | grep '[i]cm-agent' || echo AGENT_STOPPED")); return;
@@ -179,6 +189,9 @@ public final class IcmCardDeploy {
             case "activate-candidate-v17": System.out.print(rpc("cp " + CANDIDATE_V17 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V17")); return;
             case "activate-candidate-v18": System.out.print(rpc("cp " + CANDIDATE_V18 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V18")); return;
             case "activate-candidate-v19": System.out.print(rpc("cp " + CANDIDATE_V19 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V19")); return;
+            case "activate-candidate-v21": System.out.print(rpc("cp " + CANDIDATE_V21 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V21")); return;
+            case "activate-candidate-v22": System.out.print(rpc("cp " + CANDIDATE_V22 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V22")); return;
+            case "activate-candidate-v23": System.out.print(rpc("cp " + CANDIDATE_V23 + " " + ACTIVE + ".new && chown 0:0 " + ACTIVE + ".new && chmod 644 " + ACTIVE + ".new && sync && mv -f " + ACTIVE + ".new " + ACTIVE + " && sync && echo ACTIVE_CANDIDATE_V23")); return;
             case "restore-original": System.out.print(rpc("cp " + ORIGINAL + " " + ACTIVE + ".restore && chown 0:0 " + ACTIVE + ".restore && chmod 644 " + ACTIVE + ".restore && sync && mv -f " + ACTIVE + ".restore " + ACTIVE + " && sync && echo ACTIVE_ORIGINAL")); return;
             default: throw new IllegalArgumentException("operation is not allowlisted");
         }

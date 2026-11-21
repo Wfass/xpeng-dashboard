@@ -15,7 +15,7 @@ import java.lang.reflect.*;
 /** Lyrics in the original instrument music card. Never accesses navigation services/properties. */
 public class MusicLyrics {
   /** Lookahead lyric lines sent in the small row (next, next+1, next+2). */
-  static final int AHEAD_LINES=5;
+  static final int AHEAD_LINES=4;
   static final String STYLE_PATH="/storage/emulated/0/Android/data/com.xpeng.clusterlyrics.control/files/lyrics-style.json";
   public static void main(final String[] args)throws Exception{
     if(args.length>0&&args[0].equals("--vehicle-status")){vehicleStatus();return;}
@@ -102,7 +102,21 @@ public class MusicLyrics {
   static void varint(OutputStream out,long value)throws IOException{while(value>127){out.write(((int)value&127)|128);value>>>=7;}out.write((int)value);}
   static byte[] album(MediaMetadata md)throws Exception{
     Bitmap b=md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-    if(b==null)return new byte[0];ByteArrayOutputStream out=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.PNG,100,out);return out.toByteArray();
+    if(b==null)return new byte[0];
+    // v22: Kanzi ignores node Opacity *and* PNG alpha for MusicTexture (live
+    // check: alpha-preserved PNG unchanged on screen), so multiply RGB by 35%
+    // and keep alpha 255: behind the text that is visually the dim backdrop.
+    int side=Math.max(b.getWidth(),b.getHeight());
+    if(side>460){int w=Math.round(b.getWidth()*460f/side),h=Math.round(b.getHeight()*460f/side);
+      b=Bitmap.createScaledBitmap(b,w,h,true);}
+    Bitmap dim=Bitmap.createBitmap(b.getWidth(),b.getHeight(),Bitmap.Config.ARGB_8888);
+    Canvas c=new Canvas(dim);
+    android.graphics.Paint p=new android.graphics.Paint();
+    android.graphics.ColorFilter f=new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(new float[]{
+      0.35f,0,0,0,0, 0,0.35f,0,0,0, 0,0,0.35f,0,0, 0,0,0,1,0}));
+    p.setColorFilter(f);
+    c.drawBitmap(b,0,0,p);
+    ByteArrayOutputStream out=new ByteArrayOutputStream();dim.compress(Bitmap.CompressFormat.PNG,100,out);return out.toByteArray();
   }
   static void text(Canvas c,String value,float size,int color,int y,int maxLines){
     if(value==null)value="";TextPaint p=new TextPaint(Paint.ANTI_ALIAS_FLAG);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(size);p.setColor(color);
@@ -222,7 +236,7 @@ public class MusicLyrics {
     return out;
   }
   static void work(MediaSessionManager manager,Object shm,Context context,boolean restore)throws Exception{
-    String cached="",lastKey="";long sentAt=0,count=0;List<ClusterLyrics.Line> lines=new ArrayList<>();
+    String cached="",lastKey="",lastTrack="\u0000";long sentAt=0,count=0;List<ClusterLyrics.Line> lines=new ArrayList<>();
     while(true){
       MediaController mc=null;
       for(MediaController candidate:manager.getActiveSessions(null))if(candidate.getPackageName().equals("com.xiaopeng.musicradio")){mc=candidate;break;}
@@ -245,15 +259,11 @@ public class MusicLyrics {
         if(current.isEmpty())current=lyricLine(lines,index);
         if(current.isEmpty())current=lines.isEmpty()?"暂无歌词":"♪";
         List<String> ahead=lyricAhead(lines,index,AHEAD_LINES);
+        // v23: exactly one LRC line per channel row - no newline stacking.
         row1=current;
         row2=ahead.size()>0?ahead.get(0):"";
         row3=ahead.size()>1?ahead.get(1):"";
-        StringBuilder rest=new StringBuilder();
-        for(int i=2;i<ahead.size();i++){
-          if(rest.length()>0)rest.append('\n');
-          rest.append(ahead.get(i));
-        }
-        row4=rest.toString();
+        row4=ahead.size()>2?ahead.get(2):"";
         // The native music card keeps the real track info now that the lyrics
         // card no longer binds Music.String1/2.
         song=title;subtitle=artist;
@@ -261,18 +271,27 @@ public class MusicLyrics {
         song=title;subtitle=artist;
       }
       String key=title+"|"+song+"|"+subtitle+"|"+playing+"|"+style.renderMode+"|"+row1+"|"+row2+"|"+row3+"|"+row4;
+      String trackKey=title+"|"+subtitle;
+      boolean trackChanged=!trackKey.equals(lastTrack);
       long now=SystemClock.elapsedRealtime();
       long keepalive=style.renderMode==0?5000:1000;
       if(restore||!key.equals(lastKey)||now-sentAt>=keepalive){
         JSONObject music=new JSONObject().put("artist",subtitle).put("song",song).put("progress",String.valueOf(position/1000)).put("total",String.valueOf(md.getLong(MediaMetadata.METADATA_KEY_DURATION)/1000)).put("startPosition",String.valueOf(md.getLong("startPosition"))).put("status",playing?"play":"pause");
         JSONObject message=new JSONObject().put("enable","1").put("msgtype","7").put("music",music).put("reporttime",new java.text.SimpleDateFormat("HH:mm",Locale.CHINA).format(new Date()));
         byte[] image;
+        // v23: the art rides along only on track change (restore always),
+        // keepalive messages keep an empty tail - the 5s PNG re-upload was a
+        // suspect for the ECluster watchdog resets around track changes.
+        // Re-send the art every 6th keepalive too: an ECluster restart blanks
+        // MusicTexture and the worker cannot observe it, so refresh on a timer.
+        boolean artDue=trackChanged||count%6==0;
         if(restore)image=album(md);
-        else if(style.renderMode==0)image=new byte[0];
+        else if(style.renderMode==0)image=artDue?album(md):new byte[0];
         else image=render(context,title,artist,lines,index,style.visibleRows);
-        send(shm,message,image);
         if(!restore&&style.renderMode==0)lyricsPush(row1,row2,row3,row4);
-        lastKey=key;sentAt=now;count++;
+        if(!restore&&style.renderMode==0)Thread.sleep(120);
+        send(shm,message,image);
+        lastKey=key;lastTrack=trackKey;sentAt=now;count++;
         if(count==1||count%15==0||restore)System.out.println("MUSIC_SUBMITTED count="+count+" lineIndex="+index+" positionMs="+position+" restore="+restore+" renderMode="+style.renderMode+" imageBytes="+image.length);
       }
       if(restore)return;Thread.sleep(250);

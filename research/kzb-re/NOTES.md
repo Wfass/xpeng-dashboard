@@ -359,3 +359,15 @@ v17 截图暴露的三个纯样式问题及修法:
 `cardxml-tail`/`cardxml-restore`、`activate-candidate-v19`、`stage-inject(-t)`、
 `install-wrapper`/`restore-wrapper`/`wrapper-status`/`rm-inject`;deploy jar 现为
 `build/deploy2/icm-card-deploy2.jar`(meter-shot.sh 已切换)。
+
+## 进展 9（2026-11-21，v21-v23 专辑图背景）
+
+- **图片节点几何**：卡片图片按 `Transform(20)` 平移=**左上角**渲染（1:1），追加的 vec2(123) 锚点被忽略；
+  播放徽标 `Image/Image` 中心 = 其 srt + (131,370)（v23-c 实测定标）。卡片原点 = 屏幕 (1200,0)。
+- **不透明度**：图片节点追加 Opacity(22) 与 PNG alpha 均无效（天空 p50 221/231 不变）；等效做法是
+  中控 worker 用 ColorMatrixColorFilter 把专辑 RGB×0.35（p50=77）。
+- **字形对齐**：`Node.HorizontalAlignment(263)` 只管文本块摆位；**字形对齐在
+  `TextBlockConcept.TextHorizontalAlignment(277)`**，原厂文字块 263=2/277=2（都居中），左对齐要 263=0+277=0。
+- **切歌重启**：疑似 5s keepalive 都带 112KB PNG → i.MX6 纹理上传尖峰触发 kanziMainThread 看门狗
+  （v23 缓解：缩图 ≤460、仅切歌/每 6 拍发图、lyricsPush 与发图错开 120ms）。未根治，继续观察。
+- v23 版式：四行中心 260/342/424/506（等距82）、文本左缘 x=150、块宽 400、每通道一句 LRC。

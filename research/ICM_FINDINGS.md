@@ -123,3 +123,21 @@ ECluster 的 `LampModel::refreshLeftCardMaxNum()` 根据配置字段设为 5 或
 部署前确认 E28 速度 `0.0`、挡位 `4`（P），并确认活动 v2 与本地回退副本 SHA-256 一致。v3 写入后，活动文件读回大小为 1,255,320 字节，SHA-256 与候选一致；重启后再次读回仍一致。根分区启动后恢复只读，ECluster 进程存在；车机再次报告 P 挡。中控歌词 worker 已重启，日志有 `MUSIC_SUBMITTED`，实际提交图像 56,599 字节。v2 和原厂活动资源仍有本地备份。
 
 这证明资源被加载链路保留且歌词图片持续提交，但还不证明屏幕上的最终排版正确。尤其导航 prefab 的 Guidance/LaneIcon 子节点在导航时是否覆盖歌词、长歌词换行和实机字形大小，仍需现场照片确认。
+
+## 原厂刷（flashing）机制反解（2026-11-27）
+
+来源：`icm-package/update`（208KB ARM ELF，带符号）字符串全量提取 + `icm-root/icm-init` 符号复核。`update` 即仪表自刷程序，执行序列：
+
+1. 校验同工作目录 `cluser_V1.0.bin`、`u-boot.bin`、`uImage`、`rootfs.ext4`（"Don't match! Please choose the right software version!"）；
+2. `./fdiskmmc.sh` 重划分区（**该脚本不在 OTA 包内**，只存在于仪表活动系统，未现场读取）；`mdev -s`；
+3. `dd if=u-boot.bin of=/dev/mmcblk0 bs=512 seek=2 skip=2` —— 覆盖引导区；
+4. 直接写内核到 `/dev/mmcblk0`；`mke2fs -T ext4 /dev/mmcblk0p1` + 整盘写 `rootfs.ext4`（**格式化并覆盖活动根分区**）；
+5. MCU 固件 `cluser_V1.0.bin` 走串口 `/dev/ttymxc0` xmodem 灌入（配 `xmodem_linux_arm`；屏幕/串口提示 "Please don't ignition off or remove the USB disk"、"Upadate Successfully"）；
+6. 挂载 `/dev/mmcblk0p2` 读 `/data/ota_flag/OTA_FLAG.DAT`（campaign_id/ecu_id/package_id/upgrade_success），落 `/data/ota_flag/` 标志，`reboot`。
+   Ti947 是视频解串器 i2c 透传（刷时保持显示链路），LCD 背光也经 i2c 控制。
+
+触发路径两条：
+- **OTA**：`icm-init` 有 `startOtaApp`/`ota_app_icm`、`isMcuUpdateMode`（`ro.mcu.update_mode`、`/data/ota_flag/mcu_flag.DAT`）；OTA 包=已备份的 `OTA_PACKAGE.DAT`（tar: update.squashfs+update.img）。
+- **U 盘维护模式**：update 的 USB 文案说明存在售后/产线直刷入口，判定条件未反解。
+
+**风险与边界（维持不刷的结论）**：fdiskmmc.sh 未见、当前活动槽（u-boot 双配置 p1/p5 A/B）未现场确认、U 盘模式入口未验证；写 U-Boot 失败无软回退。当前车已在线回退出厂态（card.kzb a1de069f…、card.xml 8e6c0f02…），恢复歌词项目不需要刷写。包的正确用途=变砖底牌+原厂文件源。若将来真要刷，先做只读侦查：活动系统里取 fdiskmmc.sh、`mount` 确认 p1/p5 哪槽活动、反汇编 update main 确认写槽逻辑与 U 盘判定。
